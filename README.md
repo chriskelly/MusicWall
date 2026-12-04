@@ -41,14 +41,16 @@ Layer responsibilities: [`AGENTS.md`](AGENTS.md#layers-and-folders). For the cur
 
 ## Requirements
 
-Toolchain versions live with the project and CI: the deployment target and Swift version are in [`MusicWall.xcodeproj/project.pbxproj`](MusicWall.xcodeproj/project.pbxproj); the Xcode version is the `macos-26` runner default used by [`.github/workflows/ci-tests.yml`](.github/workflows/ci-tests.yml).
+Toolchain versions live with the project and CI: the deployment target and Swift version are in [`MusicWall.xcodeproj/project.pbxproj`](MusicWall.xcodeproj/project.pbxproj); the Xcode version is the `xcode-27` runner image used by the iOS workflows, which provides Xcode 27 and the iOS 27 SDK or newer ([`Scripts/check_ios_sdk.sh`](Scripts/check_ios_sdk.sh)).
 
 - Apple Music subscription (for catalog access)
 - Apple Developer account (for MusicKit entitlements)
 
 ## CI/CD
 
-GitHub Actions on `macos-26` (Xcode 26 default) with Fastlane and [match](https://docs.fastlane.tools/actions/match/).
+GitHub Actions on `xcode-27` with Fastlane and [match](https://docs.fastlane.tools/actions/match/).
+
+The three iOS workflows run [`Scripts/check_ios_sdk.sh`](Scripts/check_ios_sdk.sh) before Ruby; the TestFlight preview skips it when the PR carries `no-deploy` because it builds nothing. A failure means the runner image no longer provides the iOS 27 SDK — fix the runner image or label, never remove the gate.
 
 Stages, triggers, and the `no-deploy` label: [`docs/ci.md`](docs/ci.md). Agent conventions: [`AGENTS.md`](AGENTS.md).
 
