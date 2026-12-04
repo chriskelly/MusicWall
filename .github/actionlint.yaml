@@ -5,6 +5,10 @@
 # label yet, so declare it here — the escape hatch actionlint documents for
 # labels it cannot infer. Nothing in CI runs actionlint; it is for local runs
 # (`actionlint .github/workflows/*.yml`) after editing a workflow.
+#
+# `xcode-27` is a GitHub-hosted arm64 Xcode 27 image, not self-hosted; it is
+# here for the same stale label list. Drop it once actionlint ships the label.
 self-hosted-runner:
   labels:
     - ubuntu-26.04
+    - xcode-27
