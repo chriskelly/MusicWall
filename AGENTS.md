@@ -1,6 +1,6 @@
 # Agent guide — MusicWall (iOS)
 
-This repo is a **SwiftUI + MusicKit** iOS app. Agent work is mostly Swift under `MusicWall/`. Builds, signing, and distribution run on **GitHub Actions (`macos-26`, Xcode 26)** — not on Linux cloud agents. **CI is the source of truth** for whether it builds; never claim a build, TestFlight, or App Store result without workflow evidence.
+This repo is a **SwiftUI + MusicKit** iOS app. Agent work is mostly Swift under `MusicWall/`. Builds, signing, and distribution run on **GitHub Actions (`xcode-27`, Xcode 27 / iOS 27 SDK or newer)** — not on Linux cloud agents. **CI is the source of truth** for whether it builds; never claim a build, TestFlight, or App Store result without workflow evidence.
 
 ## Guardrails
 
@@ -8,6 +8,7 @@ This repo is a **SwiftUI + MusicKit** iOS app. Agent work is mostly Swift under 
 - Never change `DEVELOPMENT_TEAM` or the bundle ID without an explicit human request.
 - Prefer small, focused PRs. A docs-only or trivial change should carry the **`no-deploy`** label so the TestFlight upload is skipped.
 - Never disable signing to make CI green. If CI fails, read the Actions log for the `fastlane` step, then fix the code or ask the human to fix the Apple portal or secrets.
+- Never remove or bypass `Scripts/check_ios_sdk.sh` to make CI green; a failure means the runner image no longer provides the iOS 27 SDK — fix the runner image or label.
 
 ## Project layout
 

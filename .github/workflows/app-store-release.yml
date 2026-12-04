@@ -14,7 +14,7 @@ on:
 jobs:
   release:
     name: App Store release
-    runs-on: macos-26
+    runs-on: xcode-27
     env:
       CI: true
       APP_IDENTIFIER: chris.MusicWall
@@ -51,6 +51,9 @@ jobs:
 
       - name: Checkout
         uses: actions/checkout@v5
+
+      - name: Verify the iOS SDK
+        run: Scripts/check_ios_sdk.sh
 
       - name: Set up Ruby
         uses: ruby/setup-ruby@v1
