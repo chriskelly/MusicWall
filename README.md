@@ -50,7 +50,7 @@ Toolchain versions live with the project and CI: the deployment target and Swift
 
 GitHub Actions on `xcode-27` with Fastlane and [match](https://docs.fastlane.tools/actions/match/).
 
-All three iOS jobs run [`Scripts/check_ios_sdk.sh`](Scripts/check_ios_sdk.sh) before Ruby; a failure means the runner image no longer provides the iOS 27 SDK — fix the runner image or label, never remove the gate.
+The three iOS workflows run [`Scripts/check_ios_sdk.sh`](Scripts/check_ios_sdk.sh) before Ruby; the TestFlight preview skips it when the PR carries `no-deploy` because it builds nothing. A failure means the runner image no longer provides the iOS 27 SDK — fix the runner image or label, never remove the gate.
 
 Stages, triggers, and the `no-deploy` label: [`docs/ci.md`](docs/ci.md). Agent conventions: [`AGENTS.md`](AGENTS.md).
 

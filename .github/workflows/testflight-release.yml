@@ -83,8 +83,8 @@ jobs:
       - name: Verify the iOS SDK
         if: steps.pr.outputs.no_deploy != 'true'
         run: |
-          if [ ! -x Scripts/check_ios_sdk.sh ]; then
-            echo "error: this branch predates Scripts/check_ios_sdk.sh; rebase it onto main." >&2
+          if [[ ! -f Scripts/check_ios_sdk.sh ]]; then
+            echo "error: this branch does not contain Scripts/check_ios_sdk.sh; rebase it onto main." >&2
             exit 1
           fi
           Scripts/check_ios_sdk.sh
