@@ -4,7 +4,7 @@ How the app is composed and how the Xcode project is wired. Read before changing
 
 ## Composition and injection
 
-- **Production:** `AppDependencies.live` wires the live adapters. Install services on the SwiftUI tree from `HomePageView`, using environment keys for `albumRepository`, `playback`, and the others.
+- **Production:** `AppDependencies.live` wires the live adapters. `MusicWallApp` passes `AppDependencies` into `ContentView`, and views receive services through initializers or the `playback` and `artworkProvider` environment keys installed by `HomePageView`.
 - **Previews and unit tests:** use `AppDependencies.preview()` or mocks in `MusicWallTests/TestSupport/`. Never require live MusicKit in unit tests.
 - **Backup injection:** `HomePageView` makes no direct `albumBackupService` calls; backup work belongs to `HomeViewModel`.
 - **`AlbumRecord` fields:** `id`, `title`, `artistName`, `releaseDate`, `isExplicit`.
