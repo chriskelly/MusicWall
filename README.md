@@ -41,7 +41,7 @@ Layer responsibilities: [`AGENTS.md`](AGENTS.md#layers-and-folders). For the cur
 
 ## Requirements
 
-Toolchain versions live with the project and CI: the deployment target and Swift version are in [`MusicWall.xcodeproj/project.pbxproj`](MusicWall.xcodeproj/project.pbxproj); the Xcode version is the `xcode-27` runner image used by the iOS workflows, which provides Xcode 27 and the iOS 27 SDK or newer ([`Scripts/check_ios_sdk.sh`](Scripts/check_ios_sdk.sh)).
+Toolchain versions live with the project and CI: the deployment target and Swift version are in [`MusicWall.xcodeproj/project.pbxproj`](MusicWall.xcodeproj/project.pbxproj); the Xcode version is the `xcode-27` runner image used by the iOS workflows, which provides Xcode 27 and the iOS 27 SDK or newer ([`Scripts/check_ios_sdk.sh`](Scripts/check_ios_sdk.sh)); CI pins Ruby 4.0, and local Fastlane runs should use Ruby 4.0 to match ([`docs/ci.md`](docs/ci.md#ruby-toolchain)).
 
 - Apple Music subscription (for catalog access)
 - Apple Developer account (for MusicKit entitlements)

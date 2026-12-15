@@ -30,6 +30,10 @@ A run with a PR is named `TestFlight — PR <number>`, from the manual `pr_numbe
 
 For a PR without `no-deploy`, the PR comment bot posts the workflow run number (labeled `Build number` in its comment) and a run link. The uploaded build number is the `Build number N` line in the Actions log, or the `using BUILD_NUMBER` line if the App Store Connect lookup fails; reference that in review notes.
 
+## Ruby toolchain
+
+The three Fastlane workflows pin Ruby 4.0 with `ruby-version: "4.0"` in `ruby/setup-ruby`, which resolves to the latest stable 4.0.x release. Fastlane 2.243.0 is locked in [`Gemfile.lock`](../Gemfile.lock) and requires Ruby 3.3.0 or newer; use Ruby 4.0 locally to match CI.
+
 ## Secrets (humans only)
 
 Stored in GitHub → Settings → Secrets and variables → Actions. Agents reference secret **names** only; never print or commit values.
