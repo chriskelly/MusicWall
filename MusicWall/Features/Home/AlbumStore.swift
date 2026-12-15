@@ -68,13 +68,13 @@ final class AlbumStore {
     }
 
     func applySort() {
-        let ascending = sortDirection[currentSort] ?? true
+        let ascending = isAscending(for: currentSort)
         collection.applySort(key: currentSort.albumSortKey, ascending: ascending)
         syncItemsFromCollection()
     }
 
     func toggleSortDirection(for option: SortOption) {
-        sortDirection[option] = !(sortDirection[option] ?? true)
+        sortDirection[option] = !isAscending(for: option)
     }
 
     func isAscending(for option: SortOption) -> Bool {
@@ -127,8 +127,12 @@ final class AlbumStore {
         }
 
         let fetched = try await repository.fetch(ids: missingIDs)
+        merge(fetched)
+    }
+
+    private func merge(_ records: [AlbumRecord]) {
         collection.performWithoutPersist {
-            for record in fetched where !collection.contains(id: record.id) {
+            for record in records {
                 _ = collection.add(record)
             }
         }
@@ -139,12 +143,7 @@ final class AlbumStore {
     func importBackup(_ contents: BackupContents) async throws {
         switch contents {
         case .records(let records):
-            collection.performWithoutPersist {
-                for record in records where !collection.contains(id: record.id) {
-                    _ = collection.add(record)
-                }
-            }
-            applySort()
+            merge(records)
         case .ids(let ids):
             try await importAlbums(from: ids)
         }
