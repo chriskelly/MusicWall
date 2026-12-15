@@ -77,7 +77,7 @@ final class HomeViewModel {
             let url = try backup.exportAlbums(albums)
             return .success(url)
         } catch let error as BackupError where error == .emptyExport {
-            return .snackbar(SnackbarState(message: "No albums to export"))
+            return .snackbar(SnackbarState(message: error.localizedDescription))
         } catch {
             return .snackbar(
                 SnackbarState(message: "Export failed: \(error.localizedDescription)")
@@ -91,7 +91,7 @@ final class HomeViewModel {
             try await store.importBackup(contents)
             snackbar = SnackbarState(message: "Successfully imported \(contents.count) album(s)!")
         } catch {
-            snackbar = SnackbarState(message: "Import failed: \(error.localizedDescription)")
+            importFailed(error)
         }
     }
 
