@@ -25,27 +25,38 @@ final class MusicWallUITests: XCTestCase {
         let welcome = app.otherElements["home.emptyWelcome"]
         XCTAssertTrue(welcome.waitForExistence(timeout: 10))
 
-        app.buttons["home.emptyWelcome.addAlbum"].tap()
-        XCTAssertTrue(app.navigationBars["Find Album"].waitForExistence(timeout: 5))
-
-        app.buttons["search.cancel"].tap()
-        XCTAssertTrue(app.navigationBars["My Albums"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.navigationBars["Find Album"].exists)
+        openAndDismissSearchSheet(in: app, from: app.buttons["home.emptyWelcome.addAlbum"])
     }
 
     func testSearchSheet_openAndDismiss() throws {
         let app = launchApp(scenario: "savedLibrary")
         XCTAssertTrue(app.staticTexts["Take Care"].waitForExistence(timeout: 10))
 
-        app.buttons["home.addAlbum"].tap()
-        XCTAssertTrue(app.navigationBars["Find Album"].waitForExistence(timeout: 5))
-
-        app.buttons["search.cancel"].tap()
-        XCTAssertTrue(app.navigationBars["My Albums"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.navigationBars["Find Album"].exists)
+        openAndDismissSearchSheet(in: app, from: app.buttons["home.addAlbum"])
     }
 
     // MARK: - Helpers
+
+    private func openAndDismissSearchSheet(
+        in app: XCUIApplication,
+        from entry: XCUIElement,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        entry.tap()
+        XCTAssertTrue(
+            app.navigationBars["Find Album"].waitForExistence(timeout: 5),
+            file: file,
+            line: line
+        )
+        app.buttons["search.cancel"].tap()
+        XCTAssertTrue(
+            app.navigationBars["My Albums"].waitForExistence(timeout: 5),
+            file: file,
+            line: line
+        )
+        XCTAssertFalse(app.navigationBars["Find Album"].exists, file: file, line: line)
+    }
 
     private func launchApp(scenario: String) -> XCUIApplication {
         let app = XCUIApplication()
