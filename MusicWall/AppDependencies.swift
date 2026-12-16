@@ -37,7 +37,6 @@ struct AppDependencies {
         let suiteName = "com.musicwall.uitest.\(scenario.rawValue).\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suiteName)!
         let preferences = UserDefaultsPreferencesStore(userDefaults: defaults)
-        let playback = UITestPlaybackController()
         let repository = UITestAlbumRepository()
 
         switch scenario {
@@ -53,7 +52,7 @@ struct AppDependencies {
             preferencesStore: preferences,
             albumRepository: repository,
             artworkProvider: PreviewArtworkProvider(),
-            playbackController: playback,
+            playbackController: PreviewPlaybackController(),
             albumBackupService: LiveAlbumBackupService(),
             musicAuthorization: PreviewMusicAuthorizationProvider(status: .authorized)
         )
