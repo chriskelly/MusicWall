@@ -28,7 +28,6 @@ struct HomePageView: View {
                 .background(Color(.systemGray6))
         }
         .environment(viewModel.store)
-        .environment(\.albumRepository, dependencies.albumRepository)
         .environment(\.playback, dependencies.playbackController)
         .environment(\.artworkProvider, dependencies.artworkProvider)
         .sheet(isPresented: $showingAddView) {

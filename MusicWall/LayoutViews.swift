@@ -278,12 +278,10 @@ struct LayoutMenu: View {
     LayoutMenu(viewModel: .preview(dependencies: deps))
     ListLayout()
         .environment(HomeViewModel.preview(dependencies: deps).store)
-        .environment(\.albumRepository, deps.albumRepository)
         .environment(\.playback, deps.playbackController)
         .environment(\.artworkProvider, deps.artworkProvider)
     GridLayout()
         .environment(HomeViewModel.preview(dependencies: deps).store)
-        .environment(\.albumRepository, deps.albumRepository)
         .environment(\.playback, deps.playbackController)
         .environment(\.artworkProvider, deps.artworkProvider)
 }
