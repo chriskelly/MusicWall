@@ -1,1 +1,1 @@
-Search results now update as you type, no need to tap Search.
+Bug fixes and performance improvements.
