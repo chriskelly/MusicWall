@@ -21,11 +21,7 @@ struct HomeViewModelTests {
     func init_loadsLayoutFromPreferences() {
         let preferences = InMemoryPreferencesStore()
         preferences.save(LayoutMenu.Option.list, for: .homePageLayout)
-        let viewModel = HomeViewModel(
-            preferences: preferences,
-            repository: MockAlbumRepository(),
-            backup: MockAlbumBackupService()
-        )
+        let (viewModel, _, _, _) = makeViewModel(preferences: preferences)
         #expect(viewModel.currentLayout == .list)
     }
 
@@ -36,11 +32,7 @@ struct HomeViewModelTests {
             if albums.isEmpty { throw BackupError.emptyExport }
             return URL(fileURLWithPath: "/tmp/export.json")
         }
-        let viewModel = HomeViewModel(
-            preferences: InMemoryPreferencesStore(),
-            repository: MockAlbumRepository(),
-            backup: backup
-        )
+        let (viewModel, _, _, _) = makeViewModel(backup: backup)
 
         let result = viewModel.exportAlbums()
 
@@ -93,11 +85,7 @@ struct HomeViewModelTests {
         repository.fetchHandler = { ids in
             ids.map { AlbumFixtures.record(id: $0.rawValue, title: "T", artistName: "Artist") }
         }
-        let viewModel = HomeViewModel(
-            preferences: InMemoryPreferencesStore(),
-            repository: repository,
-            backup: backup
-        )
+        let (viewModel, _, _, _) = makeViewModel(repository: repository, backup: backup)
         let fileURL = URL(fileURLWithPath: "/tmp/import.json")
 
         await viewModel.importAlbums(from: fileURL)
@@ -119,11 +107,7 @@ struct HomeViewModelTests {
             Issue.record("fetch should not be called")
             return []
         }
-        let viewModel = HomeViewModel(
-            preferences: InMemoryPreferencesStore(),
-            repository: repository,
-            backup: backup
-        )
+        let (viewModel, _, _, _) = makeViewModel(repository: repository, backup: backup)
         let fileURL = URL(fileURLWithPath: "/tmp/import-v2.json")
 
         await viewModel.importAlbums(from: fileURL)
@@ -137,11 +121,7 @@ struct HomeViewModelTests {
     func importBackupFailure_showsImportFailed() async {
         let backup = MockAlbumBackupService()
         backup.importHandler = { _ in throw BackupError.invalidFormat }
-        let viewModel = HomeViewModel(
-            preferences: InMemoryPreferencesStore(),
-            repository: MockAlbumRepository(),
-            backup: backup
-        )
+        let (viewModel, _, _, _) = makeViewModel(backup: backup)
 
         await viewModel.importAlbums(from: URL(fileURLWithPath: "/tmp/bad.json"))
 
@@ -155,11 +135,7 @@ struct HomeViewModelTests {
         backup.importHandler = { _ in .ids(["missing"]) }
         let repository = MockAlbumRepository()
         repository.fetchHandler = { _ in throw TestError() }
-        let viewModel = HomeViewModel(
-            preferences: InMemoryPreferencesStore(),
-            repository: repository,
-            backup: backup
-        )
+        let (viewModel, _, _, _) = makeViewModel(repository: repository, backup: backup)
 
         await viewModel.importAlbums(from: URL(fileURLWithPath: "/tmp/import.json"))
 
@@ -217,11 +193,7 @@ struct HomeViewModelTests {
         let preferences = InMemoryPreferencesStore()
         let records = [AlbumFixtures.record(id: "loaded", title: "Loaded", artistName: "Artist")]
         preferences.save(records, for: .albumRecordsItems)
-        let viewModel = HomeViewModel(
-            preferences: preferences,
-            repository: MockAlbumRepository(),
-            backup: MockAlbumBackupService()
-        )
+        let (viewModel, _, _, _) = makeViewModel(preferences: preferences)
 
         await viewModel.load()
 
@@ -256,11 +228,7 @@ struct HomeViewModelTests {
             [AlbumFixtures.record(id: "saved", title: "Saved", artistName: "Artist")],
             for: .albumRecordsItems
         )
-        let viewModel = HomeViewModel(
-            preferences: preferences,
-            repository: MockAlbumRepository(),
-            backup: MockAlbumBackupService()
-        )
+        let (viewModel, _, _, _) = makeViewModel(preferences: preferences)
 
         await viewModel.load()
 
@@ -300,11 +268,7 @@ struct HomeViewModelTests {
         repository.fetchHandler = { ids in
             ids.map { AlbumFixtures.record(id: $0.rawValue, title: "T", artistName: "Artist") }
         }
-        let viewModel = HomeViewModel(
-            preferences: InMemoryPreferencesStore(),
-            repository: repository,
-            backup: backup
-        )
+        let (viewModel, _, _, _) = makeViewModel(repository: repository, backup: backup)
         #expect(viewModel.isEmpty)
 
         await viewModel.importAlbums(from: URL(fileURLWithPath: "/tmp/import.json"))
