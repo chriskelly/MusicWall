@@ -7,19 +7,19 @@ final class MusicWallUITests: XCTestCase {
     }
 
     func testLaunch_savedLibrary_showsFixtureTitles() throws {
-        let app = launchApp(scenario: "savedLibrary")
+        let app = launchApp(scenario: .savedLibrary)
         XCTAssertTrue(app.navigationBars["My Albums"].waitForExistence(timeout: 10))
         assertFixtureAlbumsVisible(in: app)
     }
 
     func testLaunch_restoreFromBackup_showsFixtureTitles() throws {
-        let app = launchApp(scenario: "restoreFromBackup")
+        let app = launchApp(scenario: .restoreFromBackup)
         XCTAssertTrue(app.navigationBars["My Albums"].waitForExistence(timeout: 10))
         assertFixtureAlbumsVisible(in: app, timeout: 10)
     }
 
     func testLaunch_emptyCollection_showsWelcomeAndAddFlow() throws {
-        let app = launchApp(scenario: "emptyCollection")
+        let app = launchApp(scenario: .emptyCollection)
         XCTAssertTrue(app.navigationBars["My Albums"].waitForExistence(timeout: 10))
 
         let welcome = app.otherElements["home.emptyWelcome"]
@@ -29,7 +29,7 @@ final class MusicWallUITests: XCTestCase {
     }
 
     func testSearchSheet_openAndDismiss() throws {
-        let app = launchApp(scenario: "savedLibrary")
+        let app = launchApp(scenario: .savedLibrary)
         XCTAssertTrue(app.staticTexts["Take Care"].waitForExistence(timeout: 10))
 
         openAndDismissSearchSheet(in: app, from: app.buttons["home.addAlbum"])
@@ -58,9 +58,9 @@ final class MusicWallUITests: XCTestCase {
         XCTAssertFalse(app.navigationBars["Find Album"].exists, file: file, line: line)
     }
 
-    private func launchApp(scenario: String) -> XCUIApplication {
+    private func launchApp(scenario: UITestLoadScenario) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments += ["-UITestMockMusic", "-UITestLoadScenario", scenario]
+        app.launchArguments += ["-UITestMockMusic", "-UITestLoadScenario", scenario.rawValue]
         app.launch()
         return app
     }

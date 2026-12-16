@@ -40,6 +40,7 @@
 		B4D5E6F70818293A4B5E4 /* ViewInspector in Frameworks */ = {isa = PBXBuildFile; productRef = E4D5E6F70818293A4B5E4 /* ViewInspector */; };
 		BBAE99B1FA45969122576159 /* SmokeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B203760B33EAD816D6FDCB94 /* SmokeTests.swift */; };
 		C0DE001122334455667788CC /* MusicWallUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE001122334455667788BB /* MusicWallUITests.swift */; };
+		C0DE001122334455667788CE /* UITestLoadScenario.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE001122334455667788BD /* UITestLoadScenario.swift */; };
 		C0DE00112233445566779907 /* AppDependenciesUITestTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00112233445566779906 /* AppDependenciesUITestTests.swift */; };
 		C5E6F708192A3B4C5D6E7F810 /* CarPlayConnectPlannerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5E6F708192A3B4C5D6E7F810 /* CarPlayConnectPlannerTests.swift */; };
 		C6E7F8091A2B3C4D5E6F7082 /* CarPlayShuffleDoesNotPersistTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6E7F8091A2B3C4D5E6F7082 /* CarPlayShuffleDoesNotPersistTests.swift */; };
@@ -74,6 +75,7 @@
 		B2C3D4E5F60718293A4B5C6E /* UserDefaultsPreferencesStoreTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = UserDefaultsPreferencesStoreTests.swift; sourceTree = "<group>"; };
 		C0DE001122334455667788AA /* MusicWallUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MusicWallUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		C0DE001122334455667788BB /* MusicWallUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MusicWallUITests.swift; sourceTree = "<group>"; };
+		C0DE001122334455667788BD /* UITestLoadScenario.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = "../MusicWall/UITestSupport/UITestLoadScenario.swift"; sourceTree = "<group>"; };
 		C0DE00112233445566779906 /* AppDependenciesUITestTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AppDependenciesUITestTests.swift; sourceTree = "<group>"; };
 		C1A6E3D92F8B4C5071D2A6E8 /* AlbumSorterTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AlbumSorterTests.swift; sourceTree = "<group>"; };
 		E5F60718293A4B5C6D7E8F9A0B1 /* AlbumCollectionTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AlbumCollectionTests.swift; sourceTree = "<group>"; };
@@ -209,6 +211,7 @@
 			isa = PBXGroup;
 			children = (
 				C0DE001122334455667788BB /* MusicWallUITests.swift */,
+				C0DE001122334455667788BD /* UITestLoadScenario.swift */,
 			);
 			path = MusicWallUITests;
 			sourceTree = "<group>";
@@ -452,6 +455,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				C0DE001122334455667788CC /* MusicWallUITests.swift in Sources */,
+				C0DE001122334455667788CE /* UITestLoadScenario.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
