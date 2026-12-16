@@ -43,13 +43,16 @@ final class MusicWallUITests: XCTestCase {
         file: StaticString = #filePath,
         line: UInt = #line
     ) {
+        XCTAssertTrue(entry.waitForExistence(timeout: 5), file: file, line: line)
         entry.tap()
         XCTAssertTrue(
             app.navigationBars["Find Album"].waitForExistence(timeout: 5),
             file: file,
             line: line
         )
-        app.buttons["search.cancel"].tap()
+        let cancelButton = app.buttons["search.cancel"]
+        XCTAssertTrue(cancelButton.waitForExistence(timeout: 5), file: file, line: line)
+        cancelButton.tap()
         XCTAssertTrue(
             app.navigationBars["My Albums"].waitForExistence(timeout: 5),
             file: file,

@@ -38,4 +38,25 @@ struct AppDependenciesUITestTests {
         #expect(records == nil || records?.isEmpty == true)
         #expect(backupIDs == nil || backupIDs?.isEmpty == true)
     }
+
+    @Test
+    func uiTest_loadScenario_parsesKnownRawValues() {
+        let cases: [(UITestLoadScenario, String)] = [
+            (.savedLibrary, "savedLibrary"),
+            (.restoreFromBackup, "restoreFromBackup"),
+            (.emptyCollection, "emptyCollection"),
+        ]
+        for (scenario, rawValue) in cases {
+            #expect(scenario.rawValue == rawValue)
+            let parsed = UITestLoadScenario.fromLaunchArguments(["-UITestLoadScenario", rawValue])
+            #expect(parsed?.rawValue == scenario.rawValue)
+        }
+    }
+
+    @Test
+    func uiTest_loadScenario_unknownOrMissingValueReturnsNil() {
+        #expect(UITestLoadScenario.fromLaunchArguments(["-UITestLoadScenario", "unknown"]) == nil)
+        #expect(UITestLoadScenario.fromLaunchArguments(["-UITestLoadScenario"]) == nil)
+        #expect(UITestLoadScenario.fromLaunchArguments([]) == nil)
+    }
 }
