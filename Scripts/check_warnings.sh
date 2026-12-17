@@ -22,15 +22,16 @@ log_path, fail_on_tests, fail_ci = sys.argv[1], sys.argv[2].lower() == "true", s
 
 ALLOWLIST = re.compile(r"appintentsmetadataprocessor.*Metadata extraction skipped", re.I)
 WARNING_LINE = re.compile(r"warning:", re.I)
+APP, TESTS, UI_TESTS, OTHER, FILTERED = "app", "tests", "ui_tests", "other", "filtered"
 PATH_BUCKETS = [
-    ("tests", re.compile(r"/MusicWallTests/")),
-    ("ui_tests", re.compile(r"/MusicWallUITests/")),
-    ("app", re.compile(r"/MusicWall/")),
+    (TESTS, re.compile(r"/MusicWallTests/")),
+    (UI_TESTS, re.compile(r"/MusicWallUITests/")),
+    (APP, re.compile(r"/MusicWall/")),
 ]
+SUMMARY_BUCKETS = (APP, TESTS, UI_TESTS, OTHER, FILTERED)
+DETAIL_BUCKETS = tuple(name for name in SUMMARY_BUCKETS if name != FILTERED)
 
-buckets = {name: [] for name, _ in PATH_BUCKETS}
-buckets["filtered"] = []
-buckets["other"] = []
+buckets = {name: [] for name in SUMMARY_BUCKETS}
 seen = set()
 
 with open(log_path, encoding="utf-8", errors="replace") as f:
@@ -42,7 +43,7 @@ with open(log_path, encoding="utf-8", errors="replace") as f:
             continue
         seen.add(key)
         if ALLOWLIST.search(line):
-            buckets["filtered"].append(key)
+            buckets[FILTERED].append(key)
             continue
         placed = False
         for name, pattern in PATH_BUCKETS:
@@ -51,21 +52,21 @@ with open(log_path, encoding="utf-8", errors="replace") as f:
                 placed = True
                 break
         if not placed:
-            buckets["other"].append(key)
+            buckets[OTHER].append(key)
 
 print("Warnings summary")
 print(f"{'Bucket':<12} {'Count':>6}")
-for name in ("app", "tests", "ui_tests", "other", "filtered"):
+for name in SUMMARY_BUCKETS:
     print(f"{name:<12} {len(buckets[name]):>6}")
 
-for name in ("app", "tests", "ui_tests", "other"):
+for name in DETAIL_BUCKETS:
     if buckets[name]:
         print(f"\n--- {name} ---")
         for w in buckets[name]:
             print(w)
 
-test_count = len(buckets["tests"]) + len(buckets["ui_tests"])
-if buckets["app"]:
+test_count = len(buckets[TESTS]) + len(buckets[UI_TESTS])
+if buckets[APP]:
     print("\nerror: app warnings found in log (compiler should have failed)", file=sys.stderr)
     sys.exit(1)
 

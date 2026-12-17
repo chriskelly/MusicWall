@@ -119,4 +119,4 @@ jobs:
         with:
           script: |
             const comment = require('./.github/scripts/testflight-release-pr-comment.js');
-            await comment({ github, context, core });
+            await comment({ github, context });
