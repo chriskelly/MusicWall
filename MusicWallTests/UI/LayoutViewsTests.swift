@@ -268,9 +268,7 @@ struct LayoutViewsTests {
         let loader = AlbumArtworkLoader()
         let image = UIImage()
 
-        await loader.load(albumID: AlbumID(rawValue: "album-a"), pixelSize: 60) { _, _ in
-            image
-        }
+        await loader.load { image }
 
         guard case .loaded(let loaded) = loader.phase else {
             Issue.record("Expected loaded phase")
@@ -283,9 +281,7 @@ struct LayoutViewsTests {
     func albumArtworkLoader_publishesFailedForNilImage() async {
         let loader = AlbumArtworkLoader()
 
-        await loader.load(albumID: AlbumID(rawValue: "album-a"), pixelSize: 60) { _, _ in
-            nil
-        }
+        await loader.load { nil }
 
         guard case .failed = loader.phase else {
             Issue.record("Expected failed phase")
@@ -308,13 +304,170 @@ struct LayoutViewsTests {
     }
 
     @Test @MainActor
-    func albumArtworkContent_failedShowsFallbackSymbol() throws {
+    func albumArtworkContent_failedShowsLabeledFallback() throws {
         let sut = AlbumArtworkContent(phase: .failed, viewSize: 60)
 
+        _ = try sut.inspect().find(ViewType.Label.self)
+        _ = try sut.inspect().find(text: "Artwork unavailable")
         let image = try sut.inspect().find(ViewType.Image.self)
         #expect(try image.labelView().string() == "music.note")
         #expect(throws: (any Error).self) {
             _ = try sut.inspect().find(ViewType.ProgressView.self)
+        }
+    }
+
+    @Test @MainActor
+    func albumArtworkLoader_ignoresStaleResult() async {
+        let loader = AlbumArtworkLoader()
+        let gate = AsyncLoadGate()
+        let staleImage = UIImage()
+        let latestImage = UIImage()
+
+        let staleLoad = Task {
+            await loader.load {
+                await gate.hold()
+                return staleImage
+            }
+        }
+        await gate.waitUntilStarted()
+        let latestLoad = Task {
+            await loader.load { latestImage }
+        }
+        await latestLoad.value
+        await gate.release()
+        await staleLoad.value
+
+        guard case .loaded(let image) = loader.phase else {
+            Issue.record("Expected loaded phase")
+            return
+        }
+        #expect(image === latestImage)
+    }
+
+    @Test @MainActor
+    func albumArtwork_failedLoad_rendersLabeledFallbackWithPixelSize() async throws {
+        let album = AlbumFixtures.record(id: "album-art-fail", title: "A", artistName: "B")
+        let loader = AlbumArtworkLoader()
+        let recorder = ArtworkLoadRecorder()
+        let view = AlbumArtwork(
+            album: album,
+            viewSize: 60,
+            imageLoader: { albumID, pixelSize in
+                await recorder.record(albumID: albumID, pixelSize: pixelSize)
+                return nil
+            },
+            loader: loader
+        )
+        .environment(\.displayScale, 2)
+
+        try await ViewHosting.host(view) {
+            await waitUntil {
+                if case .failed = loader.phase {
+                    return true
+                }
+                return false
+            }
+            let calls = await recorder.calls
+            #expect(calls.count == 1)
+            #expect(calls.first?.0 == album.id)
+            #expect(calls.first?.1 == 120)
+            _ = try view.inspect().find(ViewType.Label.self)
+            _ = try view.inspect().find(text: "Artwork unavailable")
+            #expect(throws: (any Error).self) {
+                _ = try view.inspect().find(ViewType.ProgressView.self)
+            }
+        }
+    }
+
+    @Test @MainActor
+    func albumArtwork_successfulLoad_rendersDecodedImage() async throws {
+        let album = AlbumFixtures.record(id: "album-art-ok", title: "A", artistName: "B")
+        let loader = AlbumArtworkLoader()
+        let recorder = ArtworkLoadRecorder()
+        let image = UIImage()
+        let view = AlbumArtwork(
+            album: album,
+            viewSize: 60,
+            imageLoader: { albumID, pixelSize in
+                await recorder.record(albumID: albumID, pixelSize: pixelSize)
+                return image
+            },
+            loader: loader
+        )
+        .environment(\.displayScale, 3)
+
+        try await ViewHosting.host(view) {
+            await waitUntil {
+                if case .loaded = loader.phase {
+                    return true
+                }
+                return false
+            }
+            guard case .loaded(let loaded) = loader.phase else {
+                Issue.record("Expected loaded phase")
+                return
+            }
+            #expect(loaded === image)
+            let calls = await recorder.calls
+            #expect(calls.count == 1)
+            #expect(calls.first?.0 == album.id)
+            #expect(calls.first?.1 == 180)
+            _ = try view.inspect().find(ViewType.Image.self)
+            #expect(throws: (any Error).self) {
+                _ = try view.inspect().find(ViewType.ProgressView.self)
+            }
+        }
+    }
+}
+
+private actor ArtworkLoadRecorder {
+    private var recordedCalls: [(AlbumID, Int)] = []
+
+    var calls: [(AlbumID, Int)] {
+        recordedCalls
+    }
+
+    func record(albumID: AlbumID, pixelSize: Int) {
+        recordedCalls.append((albumID, pixelSize))
+    }
+}
+
+private actor AsyncLoadGate {
+    private var started = false
+    private var startWaiters: [CheckedContinuation<Void, Never>] = []
+    private var releaseWaiters: [CheckedContinuation<Void, Never>] = []
+    private var isReleased = false
+
+    func waitUntilStarted() async {
+        if started {
+            return
+        }
+        await withCheckedContinuation { continuation in
+            startWaiters.append(continuation)
+        }
+    }
+
+    func hold() async {
+        started = true
+        let pendingStarts = startWaiters
+        startWaiters.removeAll()
+        for continuation in pendingStarts {
+            continuation.resume()
+        }
+        if isReleased {
+            return
+        }
+        await withCheckedContinuation { continuation in
+            releaseWaiters.append(continuation)
+        }
+    }
+
+    func release() {
+        isReleased = true
+        let pendingReleases = releaseWaiters
+        releaseWaiters.removeAll()
+        for continuation in pendingReleases {
+            continuation.resume()
         }
     }
 }

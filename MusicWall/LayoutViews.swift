@@ -256,18 +256,22 @@ final class AlbumArtworkLoader {
     }
 
     private(set) var phase: Phase = .loading
+    private var loadGeneration = 0
 
-    func load(
-        albumID: AlbumID,
-        pixelSize: Int,
-        using loadImage: @escaping @Sendable (AlbumID, Int) async -> UIImage?
-    ) async {
-        phase = .loading
-        if let image = await loadImage(albumID, pixelSize) {
-            phase = .loaded(image)
-        } else {
-            phase = .failed
+    func load(using operation: @escaping @Sendable () async -> UIImage?) async {
+        loadGeneration += 1
+        let generation = loadGeneration
+        switch phase {
+        case .loading:
+            break
+        case .loaded, .failed:
+            phase = .loading
         }
+        let image = await operation()
+        guard generation == loadGeneration, !Task.isCancelled else {
+            return
+        }
+        phase = image.map(Phase.loaded) ?? .failed
     }
 }
 
@@ -285,44 +289,54 @@ struct AlbumArtworkContent: View {
                     .resizable()
                     .scaledToFit()
             case .failed:
-                Image(systemName: "music.note")
-                    .resizable()
-                    .scaledToFit()
-                    .foregroundStyle(.secondary)
-                    .padding(viewSize * 0.25)
+                Label {
+                    Text("Artwork unavailable")
+                } icon: {
+                    Image(systemName: "music.note")
+                        .resizable()
+                        .scaledToFit()
+                        .foregroundStyle(.secondary)
+                        .padding(viewSize * 0.25)
+                }
+                .labelStyle(.iconOnly)
             }
         }
         .frame(width: viewSize, height: viewSize)
-        .accessibilityLabel(accessibilityLabel)
-    }
-
-    private var accessibilityLabel: String {
-        switch phase {
-        case .loading:
-            "Loading artwork"
-        case .loaded:
-            "Album artwork"
-        case .failed:
-            "Artwork unavailable"
-        }
     }
 }
 
 struct AlbumArtwork: View {
     let album: AlbumRecord
     let viewSize: CGFloat
+    private let imageLoader: (@Sendable (AlbumID, Int) async -> UIImage?)?
 
     @Environment(\.artworkProvider) private var artworkProvider
     @Environment(\.displayScale) private var displayScale
-    @State private var loader = AlbumArtworkLoader()
+    @State private var loader: AlbumArtworkLoader
+
+    init(
+        album: AlbumRecord,
+        viewSize: CGFloat,
+        imageLoader: (@Sendable (AlbumID, Int) async -> UIImage?)? = nil,
+        loader: AlbumArtworkLoader = AlbumArtworkLoader()
+    ) {
+        self.album = album
+        self.viewSize = viewSize
+        self.imageLoader = imageLoader
+        _loader = State(initialValue: loader)
+    }
 
     var body: some View {
         AlbumArtworkContent(phase: loader.phase, viewSize: viewSize)
             .task {
                 let pixelSize = Int((viewSize * displayScale).rounded())
-                await loader.load(albumID: album.id, pixelSize: pixelSize) { albumID, size in
-                    await ImageCache(artworkProvider: artworkProvider)
-                        .loadImage(albumID: albumID.rawValue, size: size)
+                let imageLoader = imageLoader
+                await loader.load {
+                    if let imageLoader {
+                        return await imageLoader(album.id, pixelSize)
+                    }
+                    return await ImageCache(artworkProvider: artworkProvider)
+                        .loadImage(albumID: album.id.rawValue, size: pixelSize)
                 }
             }
     }
