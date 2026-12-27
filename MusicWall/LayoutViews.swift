@@ -299,6 +299,7 @@ struct AlbumArtworkContent: View {
                         .padding(viewSize * 0.25)
                 }
                 .labelStyle(.iconOnly)
+                .accessibilityLabel("Artwork unavailable")
             }
         }
         .frame(width: viewSize, height: viewSize)
@@ -308,7 +309,7 @@ struct AlbumArtworkContent: View {
 struct AlbumArtwork: View {
     let album: AlbumRecord
     let viewSize: CGFloat
-    private let imageLoader: (@Sendable (AlbumID, Int) async -> UIImage?)?
+    private let imageCache: ImageCache?
 
     @Environment(\.artworkProvider) private var artworkProvider
     @Environment(\.displayScale) private var displayScale
@@ -317,12 +318,12 @@ struct AlbumArtwork: View {
     init(
         album: AlbumRecord,
         viewSize: CGFloat,
-        imageLoader: (@Sendable (AlbumID, Int) async -> UIImage?)? = nil,
+        imageCache: ImageCache? = nil,
         loader: AlbumArtworkLoader = AlbumArtworkLoader()
     ) {
         self.album = album
         self.viewSize = viewSize
-        self.imageLoader = imageLoader
+        self.imageCache = imageCache
         _loader = State(initialValue: loader)
     }
 
@@ -330,13 +331,9 @@ struct AlbumArtwork: View {
         AlbumArtworkContent(phase: loader.phase, viewSize: viewSize)
             .task {
                 let pixelSize = Int((viewSize * displayScale).rounded())
-                let imageLoader = imageLoader
+                let cache = imageCache ?? ImageCache(artworkProvider: artworkProvider)
                 await loader.load {
-                    if let imageLoader {
-                        return await imageLoader(album.id, pixelSize)
-                    }
-                    return await ImageCache(artworkProvider: artworkProvider)
-                        .loadImage(albumID: album.id.rawValue, size: pixelSize)
+                    await cache.loadImage(albumID: album.id.rawValue, size: pixelSize)
                 }
             }
     }

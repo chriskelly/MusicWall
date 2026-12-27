@@ -15,6 +15,7 @@
 		A1F2B3C4D5E60718293A4B5C1 /* MockAlbumRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1A2B3C4D5E60718293A4B5C /* MockAlbumRepository.swift */; };
 		A1F2B3C4D5E70718293A4B5D1 /* LiveAlbumBackupServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1B2C3D4E5F70718293A4B5D1 /* LiveAlbumBackupServiceTests.swift */; };
 		A2F3B4C5D6E70718293A4B5C2 /* MockPlaybackController.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2A3B4C5D6E70718293A4B5D /* MockPlaybackController.swift */; };
+		E9A1B2C3D4E5F60718293A4B /* AsyncTestGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9A1B2C3D4E5F60718293A4B /* AsyncTestGate.swift */; };
 		A2F3B4C5D6E80718293A4B5D2 /* DirectFileReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2B3C4D5E6F80718293A4B5D2 /* DirectFileReader.swift */; };
 		A3F4B5C6D7E80718293A4B5C3 /* AlbumRepositoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3A4B5C6D7E80718293A4B5C /* AlbumRepositoryTests.swift */; };
 		A3F4B5C6D7E90718293A4B5D3 /* AlbumStoreImportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3B4C5D6E7F90718293A4B5D3 /* AlbumStoreImportTests.swift */; };
@@ -91,6 +92,7 @@
 		F1C2D3E4F50918293A4B5DB /* MockArtworkProvider.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MockArtworkProvider.swift; sourceTree = "<group>"; };
 		F1D2E3F40518293A4B5E1 /* SnackbarViewTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SnackbarViewTests.swift; sourceTree = "<group>"; };
 		F2A3B4C5D6E70718293A4B5D /* MockPlaybackController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MockPlaybackController.swift; sourceTree = "<group>"; };
+		F9A1B2C3D4E5F60718293A4B /* AsyncTestGate.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AsyncTestGate.swift; sourceTree = "<group>"; };
 		F2B3C4D5E6F80718293A4B5D2 /* DirectFileReader.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DirectFileReader.swift; sourceTree = "<group>"; };
 		F2C3D4E5F60918293A4B5DC /* MockURLSession.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MockURLSession.swift; sourceTree = "<group>"; };
 		F2D3E4F50618293A4B5E2 /* SortMenuViewTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SortMenuViewTests.swift; sourceTree = "<group>"; };
@@ -250,6 +252,7 @@
 				F1C2D3E4F50918293A4B5DB /* MockArtworkProvider.swift */,
 				F2C3D4E5F60918293A4B5DC /* MockURLSession.swift */,
 				F2A3B4C5D6E70718293A4B5D /* MockPlaybackController.swift */,
+				F9A1B2C3D4E5F60718293A4B /* AsyncTestGate.swift */,
 				F5B6C7D8E9F90918293A4B5D5 /* MockMusicAuthorizationProvider.swift */,
 				F6B7C8D9E0F90918293A4B5D6 /* MockAlbumBackupService.swift */,
 				F8A9B0C1D2E30718293A4B5C8 /* InMemoryPreferencesStore.swift */,
@@ -476,6 +479,7 @@
 				BBAE99B1FA45969122576159 /* SmokeTests.swift in Sources */,
 				A1F2B3C4D5E60718293A4B5C1 /* MockAlbumRepository.swift in Sources */,
 				A2F3B4C5D6E70718293A4B5C2 /* MockPlaybackController.swift in Sources */,
+				E9A1B2C3D4E5F60718293A4B /* AsyncTestGate.swift in Sources */,
 				A3F4B5C6D7E80718293A4B5C3 /* AlbumRepositoryTests.swift in Sources */,
 				A4F5B6C7D8E90718293A4B5C4 /* AlbumTapCoordinatorTests.swift in Sources */,
 				B0C1D2E3F40918293A4B5DA /* ImageCacheTests.swift in Sources */,

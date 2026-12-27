@@ -73,7 +73,7 @@ import UIKit
 
         let image = await cache.loadImage(albumID: albumID, size: size)
 
-        #expect(image != nil)
+        #expect(image?.size == CGSize(width: 1, height: 1))
         let savedData = try Data(contentsOf: cachedFile)
         #expect(savedData == Self.validPNGData)
         #expect(provider.artworkURLCalls.isEmpty)
@@ -363,6 +363,26 @@ import UIKit
         #expect(image?.cgImage?.height == 2)
     }
 
+    @Test func unreadableCacheEntryIsEvictedAndReturnsNil() async throws {
+        let cacheDir = try makeTempCacheDirectory()
+        defer { try? FileManager.default.removeItem(at: cacheDir) }
+
+        let albumID = "album-directory-cache"
+        let localURL = Self.cachedFile(in: cacheDir, albumID: albumID, size: 100)
+        try FileManager.default.createDirectory(at: localURL, withIntermediateDirectories: true)
+
+        let provider = MockArtworkProvider()
+        let session = MockURLSession()
+        let cache = makeCache(artworkProvider: provider, session: session, cacheDirectory: cacheDir)
+
+        let image = await cache.loadImage(albumID: albumID, size: 100)
+
+        #expect(image == nil)
+        #expect(FileManager.default.fileExists(atPath: localURL.path) == false)
+        let entries = try FileManager.default.contentsOfDirectory(atPath: cacheDir.path)
+        #expect(entries.isEmpty)
+    }
+
     @Test func nonHTTPResponseReturnsNilAndDoesNotCache() async throws {
         let cacheDir = try makeTempCacheDirectory()
         defer { try? FileManager.default.removeItem(at: cacheDir) }
@@ -475,7 +495,7 @@ import UIKit
         let remoteURL = URL(string: "https://example.com/art.png")!
         let provider = MockArtworkProvider()
         provider.artworkURLHandler = { _, _, _ in remoteURL }
-        let gate = DownloadGate()
+        let gate = AsyncTestGate()
         let session = MockURLSession()
         session.dataHandler = { _ in
             await gate.hold()
@@ -513,26 +533,6 @@ import UIKit
         #expect(FileManager.default.fileExists(atPath: localURL.path))
     }
 
-    @Test func loadImageDecodesValidCachedImage() async throws {
-        let cacheDir = try makeTempCacheDirectory()
-        defer { try? FileManager.default.removeItem(at: cacheDir) }
-
-        let albumID = "album-6"
-        let cachedFile = Self.cachedFile(in: cacheDir, albumID: albumID, size: 100)
-        try Self.validPNGData.write(to: cachedFile)
-
-        let provider = MockArtworkProvider()
-        let session = MockURLSession()
-        let cache = makeCache(artworkProvider: provider, session: session, cacheDirectory: cacheDir)
-
-        let image = await cache.loadImage(albumID: albumID, size: 100)
-
-        #expect(image != nil)
-        #expect(image?.size == CGSize(width: 1, height: 1))
-        #expect(provider.artworkURLCalls.isEmpty)
-        #expect(session.dataCalls.isEmpty)
-    }
-
     @Test func loadImageDecodesValidJPEGCachedImage() async throws {
         let cacheDir = try makeTempCacheDirectory()
         defer { try? FileManager.default.removeItem(at: cacheDir) }
@@ -552,62 +552,6 @@ import UIKit
         #expect(session.dataCalls.isEmpty)
     }
 
-    @Test func loadImageDownloadsAndDecodesOnCacheMiss() async throws {
-        let cacheDir = try makeTempCacheDirectory()
-        defer { try? FileManager.default.removeItem(at: cacheDir) }
-
-        let remoteURL = URL(string: "https://example.com/art.png")!
-        let provider = MockArtworkProvider()
-        provider.artworkURLHandler = { _, _, _ in remoteURL }
-        let session = MockURLSession()
-        session.dataHandler = { _ in (Self.validPNGData, Self.makeHTTPResponse(url: remoteURL)) }
-        let cache = makeCache(artworkProvider: provider, session: session, cacheDirectory: cacheDir)
-
-        let image = await cache.loadImage(albumID: "album-8", size: 100)
-
-        let localURL = Self.cachedFile(in: cacheDir, albumID: "album-8", size: 100)
-        #expect(image != nil)
-        #expect(FileManager.default.fileExists(atPath: localURL.path))
-        #expect(provider.artworkURLCalls.count == 1)
-        #expect(session.dataCalls == [remoteURL])
-    }
-
-    @Test func loadImageReturnsNilWhenCacheIsCorruptAndArtworkUnavailable() async throws {
-        let cacheDir = try makeTempCacheDirectory()
-        defer { try? FileManager.default.removeItem(at: cacheDir) }
-
-        let albumID = "album-9"
-        let localURL = Self.cachedFile(in: cacheDir, albumID: albumID, size: 100)
-        try Self.corruptImageData.write(to: localURL)
-
-        let provider = MockArtworkProvider()
-        let session = MockURLSession()
-        let cache = makeCache(artworkProvider: provider, session: session, cacheDirectory: cacheDir)
-
-        let image = await cache.loadImage(albumID: albumID, size: 100)
-
-        #expect(image == nil)
-        #expect(FileManager.default.fileExists(atPath: localURL.path) == false)
-    }
-
-    @Test func loadImageReturnsNilWhenDownloadFails() async throws {
-        let cacheDir = try makeTempCacheDirectory()
-        defer { try? FileManager.default.removeItem(at: cacheDir) }
-
-        let remoteURL = URL(string: "https://example.com/art.png")!
-        let provider = MockArtworkProvider()
-        provider.artworkURLHandler = { _, _, _ in remoteURL }
-        let session = MockURLSession()
-        session.dataHandler = { _ in throw URLError(.notConnectedToInternet) }
-        let cache = makeCache(artworkProvider: provider, session: session, cacheDirectory: cacheDir)
-
-        let image = await cache.loadImage(albumID: "album-10", size: 100)
-
-        let localURL = Self.cachedFile(in: cacheDir, albumID: "album-10", size: 100)
-        #expect(image == nil)
-        #expect(FileManager.default.fileExists(atPath: localURL.path) == false)
-    }
-
     @Test func separateCacheInstancesCoordinateThroughSharedCoalescer() async throws {
         let cacheDir = try makeTempCacheDirectory()
         defer { try? FileManager.default.removeItem(at: cacheDir) }
@@ -615,7 +559,7 @@ import UIKit
         let remoteURL = URL(string: "https://example.com/art.png")!
         let provider = MockArtworkProvider()
         provider.artworkURLHandler = { _, _, _ in remoteURL }
-        let gate = DownloadGate()
+        let gate = AsyncTestGate()
         let session = MockURLSession()
         session.dataHandler = { _ in
             await gate.hold()
@@ -691,7 +635,7 @@ import UIKit
         let remoteURL = URL(string: "https://example.com/art.png")!
         let provider = MockArtworkProvider()
         provider.artworkURLHandler = { _, _, _ in remoteURL }
-        let gate = DownloadGate()
+        let gate = AsyncTestGate()
         let session = MockURLSession()
         session.dataHandler = { _ in
             await gate.hold()
@@ -733,48 +677,3 @@ import UIKit
     }
 }
 
-private actor DownloadGate {
-    private var started = false
-    private var startWaiters: [CheckedContinuation<Void, Never>] = []
-    private var releaseWaiters: [CheckedContinuation<Void, Never>] = []
-    private var isReleased = false
-    private var holds = 0
-
-    func waitUntilStarted() async {
-        if started {
-            return
-        }
-        await withCheckedContinuation { continuation in
-            startWaiters.append(continuation)
-        }
-    }
-
-    func hold() async {
-        holds += 1
-        started = true
-        let pendingStarts = startWaiters
-        startWaiters.removeAll()
-        for continuation in pendingStarts {
-            continuation.resume()
-        }
-        if isReleased {
-            return
-        }
-        await withCheckedContinuation { continuation in
-            releaseWaiters.append(continuation)
-        }
-    }
-
-    func release() {
-        isReleased = true
-        let pendingReleases = releaseWaiters
-        releaseWaiters.removeAll()
-        for continuation in pendingReleases {
-            continuation.resume()
-        }
-    }
-
-    func heldCount() -> Int {
-        holds
-    }
-}

@@ -123,8 +123,16 @@ struct ImageCache: @unchecked Sendable {
     }
 
     private func cachedImage(at url: URL, maxPixelSize: Int) -> CachedImageLookup {
-        guard let data = try? Data(contentsOf: url) else {
-            return .missing
+        let data: Data
+        do {
+            data = try Data(contentsOf: url)
+        } catch {
+            let nsError = error as NSError
+            if nsError.domain == NSCocoaErrorDomain,
+               nsError.code == NSFileReadNoSuchFileError {
+                return .missing
+            }
+            return .corrupt
         }
         guard let image = Self.decodeImage(from: data, maxPixelSize: maxPixelSize) else {
             return .corrupt
@@ -166,6 +174,8 @@ struct ImageCache: @unchecked Sendable {
     private static let pngIEND = Data("IEND".utf8)
 
     private static func hasCompleteImageContainer(_ data: Data) -> Bool {
+        // Complete-container checks support PNG and JPEG; other image formats are rejected
+        // rather than trusting ImageIO's status for truncated payloads.
         if data.starts(with: pngSignature) {
             return hasCompletePNGChunks(data)
         }
