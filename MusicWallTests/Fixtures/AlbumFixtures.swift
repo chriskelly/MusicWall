@@ -2,14 +2,8 @@ import Foundation
 @testable import MusicWall
 
 enum AlbumFixtures {
-    static var utcCalendar: Calendar {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
-        return calendar
-    }
-
     static func utcDate(year: Int, month: Int, day: Int) -> Date {
-        utcCalendar.date(from: DateComponents(year: year, month: month, day: day))!
+        UITestFixtures.utcDate(year: year, month: month, day: day)
     }
 
     static func record(

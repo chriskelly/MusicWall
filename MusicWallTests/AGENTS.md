@@ -23,7 +23,7 @@ Unit-only, single-test, UI-only, coverage-only, and warnings-only commands: `doc
 ## Conventions
 
 - UI tweaks do not need a test. Use Swift Testing by default and XCTest/XCUITest for UI only.
-- Fixtures: `Fixtures/AlbumFixtures.swift` holds canonical `AlbumRecord` samples (`baseTrio`, UTC date helpers); `MusicWall/UITestSupport/UITestFixtures.swift` must match their IDs and titles.
+- Fixtures: `Fixtures/AlbumFixtures.swift` holds canonical `AlbumRecord` samples (`baseTrio`) and delegates its UTC date helper to `UITestFixtures.utcDate`; `MusicWall/UITestSupport/UITestFixtures.swift` must match their IDs, titles, artists, release dates, and explicitness.
 - Test doubles live in `TestSupport/`.
 - **Stability:** no animation-timing or auto-dismiss assertions, no snapshot reference images, no `glassEffect()` branch coverage unless trivial, and do not inspect content inside `Menu` or `contextMenu`.
 - **Warnings:** both test targets compile with warnings as errors; `Scripts/check_warnings.sh` prints a bucket summary only.
