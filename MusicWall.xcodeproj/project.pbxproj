@@ -48,6 +48,8 @@
 		C8E9F8091A2B3C4D5E6F7084 /* CarPlayArtworkCacheTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8E9F8091A2B3C4D5E6F7084 /* CarPlayArtworkCacheTests.swift */; };
 		C9E0F8091A2B3C4D5E6F7085 /* CarPlayBarButtonsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9E0F8091A2B3C4D5E6F7085 /* CarPlayBarButtonsTests.swift */; };
 		D4E5F60718293A4B5C6D7E8F9 /* AlbumCollectionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5F60718293A4B5C6D7E8F9A0B1 /* AlbumCollectionTests.swift */; };
+		E1F2A3B4C5D6E7F8091A2B3C /* LayoutViewsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1F2A3B4C5D6E7F8091A2B3D /* LayoutViewsTests.swift */; };
+		E1F2A3B4C5D6E7F8091A2B3E /* AlbumSelectionStateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1F2A3B4C5D6E7F8091A2B3F /* AlbumSelectionStateTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -111,6 +113,8 @@
 		F8A9B0C1D2E30718293A4B5C8 /* InMemoryPreferencesStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = InMemoryPreferencesStore.swift; sourceTree = "<group>"; };
 		F8A9B0C1D2E90918293A4B5D8 /* SearchViewModelTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SearchViewModelTests.swift; sourceTree = "<group>"; };
 		F9B0C1D2E3F90918293A4B5D9 /* AlbumEditViewModelTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AlbumEditViewModelTests.swift; sourceTree = "<group>"; };
+		E1F2A3B4C5D6E7F8091A2B3D /* LayoutViewsTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LayoutViewsTests.swift; sourceTree = "<group>"; };
+		E1F2A3B4C5D6E7F8091A2B3F /* AlbumSelectionStateTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AlbumSelectionStateTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -278,6 +282,7 @@
 			isa = PBXGroup;
 			children = (
 				F7A8B9C0D1E90918293A4B5D7 /* HomeViewModelTests.swift */,
+				E1F2A3B4C5D6E7F8091A2B3F /* AlbumSelectionStateTests.swift */,
 			);
 			path = Home;
 			sourceTree = "<group>";
@@ -305,6 +310,7 @@
 				F1D2E3F40518293A4B5E1 /* SnackbarViewTests.swift */,
 				F2D3E4F50618293A4B5E2 /* SortMenuViewTests.swift */,
 				F3D4E5F60718293A4B5E3 /* AlbumEditViewTests.swift */,
+				E1F2A3B4C5D6E7F8091A2B3D /* LayoutViewsTests.swift */,
 			);
 			path = UI;
 			sourceTree = "<group>";
@@ -495,6 +501,8 @@
 				B2D3E4F50618293A4B5E2 /* SortMenuViewTests.swift in Sources */,
 				B3D4E5F60718293A4B5E3 /* AlbumEditViewTests.swift in Sources */,
 				B4E5F60718293A4B5E4 /* EmptyAlbumsViewTests.swift in Sources */,
+				E1F2A3B4C5D6E7F8091A2B3C /* LayoutViewsTests.swift in Sources */,
+				E1F2A3B4C5D6E7F8091A2B3E /* AlbumSelectionStateTests.swift in Sources */,
 				C0DE00112233445566779907 /* AppDependenciesUITestTests.swift in Sources */,
 				C5E6F708192A3B4C5D6E7F810 /* CarPlayConnectPlannerTests.swift in Sources */,
 				C6E7F8091A2B3C4D5E6F7082 /* CarPlayShuffleDoesNotPersistTests.swift in Sources */,

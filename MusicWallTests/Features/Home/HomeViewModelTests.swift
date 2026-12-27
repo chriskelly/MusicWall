@@ -288,4 +288,34 @@ struct HomeViewModelTests {
 
         #expect(viewModel.store.items.count == count)
     }
+
+    @Test @MainActor
+    func playbackFailed_playbackError_reusesDomainDescription() {
+        let (viewModel, _, _, _) = makeViewModel()
+
+        viewModel.playbackFailed(PlaybackError.playbackFailed("timeout"))
+
+        #expect(viewModel.snackbar?.message == "Playback failed: timeout")
+    }
+
+    @Test @MainActor
+    func playbackFailed_albumNotFound_showsDomainDescription() {
+        let (viewModel, _, _, _) = makeViewModel()
+
+        viewModel.playbackFailed(PlaybackError.albumNotFound)
+
+        #expect(viewModel.snackbar?.message == "Album not found")
+    }
+
+    @Test @MainActor
+    func playbackFailed_unknownError_prefixesPlaybackFailed() {
+        struct TestError: Error, LocalizedError {
+            var errorDescription: String? { "offline" }
+        }
+        let (viewModel, _, _, _) = makeViewModel()
+
+        viewModel.playbackFailed(TestError())
+
+        #expect(viewModel.snackbar?.message == "Playback failed: offline")
+    }
 }

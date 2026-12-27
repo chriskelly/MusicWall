@@ -14,11 +14,13 @@ private struct ExportSheetItem: Identifiable {
 }
 
 struct HomePageView: View {
+    private static let absentSnackbarID = UUID()
     @Bindable var viewModel: HomeViewModel
     let dependencies: AppDependencies
     @State private var showingAddView = false
     @State private var showingFileImporter = false
     @State private var exportSheetItem: ExportSheetItem?
+    let inspection = Inspection<Self>()
 
     var body: some View {
         NavigationStack {
@@ -27,8 +29,6 @@ struct HomePageView: View {
                 .toolbar { toolbarView() }
                 .background(Color(.systemGray6))
         }
-        .environment(viewModel.store)
-        .environment(\.playback, dependencies.playbackController)
         .environment(\.artworkProvider, dependencies.artworkProvider)
         .sheet(isPresented: $showingAddView) {
             AlbumSearchView(
@@ -41,7 +41,8 @@ struct HomePageView: View {
                 get: { viewModel.snackbar != nil },
                 set: { if !$0 { viewModel.snackbar = nil } }
             ),
-            message: viewModel.snackbar?.message ?? ""
+            message: viewModel.snackbar?.message ?? "",
+            presentationID: viewModel.snackbar?.id ?? Self.absentSnackbarID
         )
         .fileImporter(
             isPresented: $showingFileImporter,
@@ -54,6 +55,7 @@ struct HomePageView: View {
             ShareSheet(activityItems: [item.url])
         }
         .task { await viewModel.load() }
+        .onReceive(inspection.notice) { self.inspection.visit(self, $0) }
     }
 
     private func layoutView() -> some View {
@@ -77,9 +79,19 @@ struct HomePageView: View {
             } else {
                 switch viewModel.currentLayout {
                 case .grid:
-                    GridLayout()
+                    GridLayout(
+                        store: viewModel.store,
+                        playback: dependencies.playbackController,
+                        selection: viewModel.selection,
+                        onPlaybackFailed: { viewModel.playbackFailed($0) }
+                    )
                 case .list:
-                    ListLayout()
+                    ListLayout(
+                        store: viewModel.store,
+                        playback: dependencies.playbackController,
+                        selection: viewModel.selection,
+                        onPlaybackFailed: { viewModel.playbackFailed($0) }
+                    )
                 }
             }
         }

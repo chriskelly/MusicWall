@@ -63,10 +63,16 @@ struct SnackbarView: View {
     }
 }
 
+private struct SnackbarPresentation: Equatable {
+    let id: AnyHashable
+    let message: String
+}
+
 extension View {
     func snackbar(
         isPresented: Binding<Bool>,
         message: String,
+        presentationID: AnyHashable,
         icon: String? = nil,
         duration: TimeInterval = 3,
         actionLabel: String? = nil,
@@ -83,11 +89,14 @@ extension View {
                         actionLabel: actionLabel,
                         action: action
                     )
-                    .onAppear {
-                        DispatchQueue.main.asyncAfter(deadline: .now() + duration) {
+                    .task(id: SnackbarPresentation(id: presentationID, message: message)) {
+                        do {
+                            try await Task.sleep(for: .seconds(duration))
                             withAnimation {
                                 isPresented.wrappedValue = false
                             }
+                        } catch {
+                            // Cancelled because the presentation changed or disappeared.
                         }
                     }
                     .padding(.bottom, 20)
@@ -115,6 +124,7 @@ extension View {
     .snackbar(
         isPresented: $showSnackbar,
         message: "A large number of very longwinded and overzealous items were added!",
+        presentationID: "preview",
         icon: "checkmark.circle.fill",
         duration: 3,
         actionLabel: "Undo",
