@@ -3,16 +3,15 @@ import Foundation
 enum AlbumTapCoordinator {
     static func handleTap(
         albumID: AlbumID,
-        rawSelectedID: String?,
+        selectedID: AlbumID?,
         playback: any PlaybackController
-    ) async -> String? {
-        let rawAlbumID = albumID.rawValue
-        if rawSelectedID == rawAlbumID {
+    ) async throws -> AlbumID? {
+        if selectedID == albumID {
             playback.pause()
             return nil
         } else {
-            _ = try? await playback.play(albumId: albumID)
-            return rawAlbumID
+            try await playback.play(albumId: albumID)
+            return albumID
         }
     }
 }

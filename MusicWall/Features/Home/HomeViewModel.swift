@@ -2,7 +2,12 @@ import Foundation
 import Observation
 
 struct SnackbarState: Equatable {
+    let id = UUID()
     let message: String
+
+    static func == (lhs: SnackbarState, rhs: SnackbarState) -> Bool {
+        lhs.message == rhs.message
+    }
 }
 
 enum HomeExportResult: Equatable {
@@ -14,6 +19,7 @@ enum HomeExportResult: Equatable {
 @Observable
 final class HomeViewModel {
     let store: AlbumStore
+    let selection = AlbumSelectionState()
     var currentLayout: LayoutMenu.Option
     var snackbar: SnackbarState?
     private(set) var hasLoaded = false
@@ -69,6 +75,11 @@ final class HomeViewModel {
 
     func albumAdded() {
         snackbar = SnackbarState(message: "Album successfully added!")
+    }
+
+    func playbackFailed(_ error: Error) {
+        let playbackError = (error as? PlaybackError) ?? .playbackFailed(error.localizedDescription)
+        snackbar = SnackbarState(message: playbackError.localizedDescription)
     }
 
     func exportAlbums() -> HomeExportResult {

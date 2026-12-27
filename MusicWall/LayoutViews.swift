@@ -8,8 +8,9 @@
 import SwiftUI
 
 struct LayoutContainer<Content: View>: View {
-    @Environment(AlbumStore.self) private var store
+    let store: AlbumStore
     @State private var deletedAlbum: AlbumRecord?
+    @State private var deleteSnackbarID = UUID()
     @State private var showAlbumDeleteSnackbar = false
     @State private var editingAlbum: AlbumRecord?
     
@@ -18,15 +19,17 @@ struct LayoutContainer<Content: View>: View {
         _ onEdit: @escaping (AlbumRecord) -> Void
     ) -> Content
     
-    init(@ViewBuilder content: @escaping (
+    init(store: AlbumStore, @ViewBuilder content: @escaping (
         _ onDeleteSnackbar: @escaping (AlbumRecord) -> Void, 
         _ onEdit: @escaping (AlbumRecord) -> Void
     ) -> Content) {
+        self.store = store
         self.content = content
     }
     
     private func handleDeleteSnackbar(album: AlbumRecord) {
         deletedAlbum = album
+        deleteSnackbarID = UUID()
         showAlbumDeleteSnackbar = true
     }
     
@@ -42,6 +45,7 @@ struct LayoutContainer<Content: View>: View {
         .snackbar(
             isPresented: $showAlbumDeleteSnackbar,
             message: "Removed \(deletedAlbum?.title ?? "album")",
+            presentationID: deleteSnackbarID,
             actionLabel: "Undo",
             action: {
                 if let album = deletedAlbum {
@@ -58,47 +62,48 @@ struct LayoutContainer<Content: View>: View {
 }
 
 struct GridLayout: View {
-    @Environment(AlbumStore.self) private var store
-    @Environment(\.playback) private var playback
-    @State private var selectedAlbumID: String?
+    let store: AlbumStore
+    let playback: any PlaybackController
+    let selection: AlbumSelectionState
+    let onPlaybackFailed: @MainActor (any Error) -> Void
+    let inspection = Inspection<Self>()
     
     private static let size = CGFloat(150)
     
     var body: some View {
-        LayoutContainer { onDeleteSnackbar, onEdit in
+        LayoutContainer(store: store) { onDeleteSnackbar, onEdit in
             ScrollView {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: GridLayout.size))]) {
                     ForEach(store.items) { album in
                         AlbumTile(
                             album: album,
-                            isSelected: selectedAlbumID == album.id.rawValue,
+                            isSelected: selection.selectedAlbumID == album.id,
+                            store: store,
                             onDeleteSnackbar: onDeleteSnackbar,
                             onEdit: onEdit
                         )
-                        .onTapGesture {
-                            Task {
-                                selectedAlbumID = await AlbumTapCoordinator.handleTap(
-                                    albumID: AlbumID(rawValue: album.id.rawValue),
-                                    rawSelectedID: selectedAlbumID,
-                                    playback: playback
-                                )
-                            }
-                        }
+                        .onAlbumTap(
+                            albumID: album.id,
+                            selection: selection,
+                            playback: playback,
+                            onFailure: onPlaybackFailed
+                        )
                     }
                 }
                 .padding(20)
             }
         }
+        .onReceive(inspection.notice) { self.inspection.visit(self, $0) }
     }
     
     struct AlbumTile: View {
         let album: AlbumRecord
         let isSelected: Bool
+        let store: AlbumStore
         let onDeleteSnackbar: (AlbumRecord) -> Void
         let onEdit: (AlbumRecord) -> Void
         
         @State private var animationID = UUID()
-        @Environment(AlbumStore.self) private var store
         
         var body: some View {
             VStack {
@@ -168,24 +173,23 @@ struct GridLayout: View {
 }
 
 struct ListLayout: View {
-    @Environment(AlbumStore.self) private var store
-    @Environment(\.playback) private var playback
-    @State private var selectedAlbumID: String?
+    let store: AlbumStore
+    let playback: any PlaybackController
+    let selection: AlbumSelectionState
+    let onPlaybackFailed: @MainActor (any Error) -> Void
+    let inspection = Inspection<Self>()
     
     var body: some View {
-        LayoutContainer { onDeleteSnackbar, onEdit in
+        LayoutContainer(store: store) { onDeleteSnackbar, onEdit in
             List {
                 ForEach(store.items) { album in
                     listItem(album)
-                        .onTapGesture {
-                            Task {
-                                selectedAlbumID = await AlbumTapCoordinator.handleTap(
-                                    albumID: AlbumID(rawValue: album.id.rawValue),
-                                    rawSelectedID: selectedAlbumID,
-                                    playback: playback
-                                )
-                            }
-                        }
+                        .onAlbumTap(
+                            albumID: album.id,
+                            selection: selection,
+                            playback: playback,
+                            onFailure: onPlaybackFailed
+                        )
                         .swipeActions(edge: .leading) {
                             Button {
                                 onEdit(album)
@@ -204,6 +208,7 @@ struct ListLayout: View {
                 }
             }
         }
+        .onReceive(inspection.notice) { self.inspection.visit(self, $0) }
     }
     
     private func listItem(_ album: AlbumRecord) -> some View {
@@ -216,6 +221,25 @@ struct ListLayout: View {
             }
             Spacer()
             AlbumArtwork(album: album, viewSize: CGFloat(60))
+        }
+    }
+}
+
+private extension View {
+    func onAlbumTap(
+        albumID: AlbumID,
+        selection: AlbumSelectionState,
+        playback: any PlaybackController,
+        onFailure: @escaping @MainActor (any Error) -> Void
+    ) -> some View {
+        onTapGesture {
+            Task {
+                await selection.handleTap(
+                    albumID: albumID,
+                    playback: playback,
+                    onFailure: onFailure
+                )
+            }
         }
     }
 }
@@ -275,14 +299,21 @@ struct LayoutMenu: View {
 
 #Preview {
     let deps = AppDependencies.preview()
-    LayoutMenu(viewModel: .preview(dependencies: deps))
-    ListLayout()
-        .environment(HomeViewModel.preview(dependencies: deps).store)
-        .environment(\.playback, deps.playbackController)
-        .environment(\.artworkProvider, deps.artworkProvider)
-    GridLayout()
-        .environment(HomeViewModel.preview(dependencies: deps).store)
-        .environment(\.playback, deps.playbackController)
-        .environment(\.artworkProvider, deps.artworkProvider)
+    let layoutViewModel = HomeViewModel.preview(dependencies: deps)
+    LayoutMenu(viewModel: layoutViewModel)
+    ListLayout(
+        store: layoutViewModel.store,
+        playback: deps.playbackController,
+        selection: layoutViewModel.selection,
+        onPlaybackFailed: { _ in }
+    )
+    .environment(\.artworkProvider, deps.artworkProvider)
+    GridLayout(
+        store: layoutViewModel.store,
+        playback: deps.playbackController,
+        selection: layoutViewModel.selection,
+        onPlaybackFailed: { _ in }
+    )
+    .environment(\.artworkProvider, deps.artworkProvider)
 }
 
