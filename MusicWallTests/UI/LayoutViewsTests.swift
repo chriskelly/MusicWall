@@ -351,7 +351,6 @@ struct LayoutViewsTests {
         let loader = AlbumArtworkLoader()
         let model = AlbumSwitcherModel(album: firstAlbum)
         let view = AlbumArtworkSwitcher(model: model, cache: cache, loader: loader)
-            .environment(\.displayScale, 2)
 
         try await ViewHosting.host(view) {
             await waitUntil {
@@ -383,6 +382,25 @@ struct LayoutViewsTests {
         #expect(try image.labelView().string() == "music.note")
         #expect(throws: (any Error).self) {
             _ = try sut.inspect().find(ViewType.ProgressView.self)
+        }
+    }
+
+    @Test @MainActor
+    func albumArtworkLoader_phaseForDifferentPixelSizeIsLoading() async {
+        let loader = AlbumArtworkLoader()
+        let albumID = AlbumID(rawValue: "album-phase")
+        let key120 = AlbumArtworkLoadKey(albumID: albumID, pixelSize: 120)
+        let key180 = AlbumArtworkLoadKey(albumID: albumID, pixelSize: 180)
+
+        await loader.load(key: key120) { UIImage() }
+
+        guard case .loaded = loader.phase(for: key120) else {
+            Issue.record("Expected loaded phase for matching key")
+            return
+        }
+        guard case .loading = loader.phase(for: key180) else {
+            Issue.record("Expected loading phase for different pixel size")
+            return
         }
     }
 
@@ -511,9 +529,9 @@ struct LayoutViewsTests {
             album: album,
             viewSize: 60,
             imageCache: cache,
-            loader: loader
+            loader: loader,
+            displayScale: 2
         )
-        .environment(\.displayScale, 2)
 
         try await ViewHosting.host(view) {
             await waitUntil {
@@ -558,9 +576,9 @@ struct LayoutViewsTests {
             album: album,
             viewSize: 60,
             imageCache: cache,
-            loader: loader
+            loader: loader,
+            displayScale: 3
         )
-        .environment(\.displayScale, 3)
 
         try await ViewHosting.host(view) {
             await waitUntil {
@@ -600,9 +618,13 @@ struct LayoutViewsTests {
         )
         let provider = MockArtworkProvider()
         let loader = AlbumArtworkLoader()
-        let view = AlbumArtwork(album: album, viewSize: 60, loader: loader)
-            .environment(\.artworkProvider, provider)
-            .environment(\.displayScale, 2)
+        let view = AlbumArtwork(
+            album: album,
+            viewSize: 60,
+            loader: loader,
+            displayScale: 2
+        )
+        .environment(\.artworkProvider, provider)
 
         try await ViewHosting.host(view) {
             await waitUntil {
@@ -641,7 +663,8 @@ private struct AlbumArtworkSwitcher: View {
             album: model.album,
             viewSize: 60,
             imageCache: cache,
-            loader: loader
+            loader: loader,
+            displayScale: 2
         )
     }
 }

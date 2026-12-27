@@ -285,7 +285,7 @@ final class AlbumArtworkLoader {
     }
 
     func phase(for key: AlbumArtworkLoadKey) -> Phase {
-        currentKey?.albumID == key.albumID ? phase : .loading
+        currentKey == key ? phase : .loading
     }
 }
 
@@ -324,25 +324,29 @@ struct AlbumArtwork: View {
     let album: AlbumRecord
     let viewSize: CGFloat
     private let imageCache: ImageCache?
+    private let displayScaleOverride: CGFloat?
 
     @Environment(\.artworkProvider) private var artworkProvider
-    @Environment(\.displayScale) private var displayScale
+    @Environment(\.displayScale) private var environmentDisplayScale
     @State private var loader: AlbumArtworkLoader
 
     init(
         album: AlbumRecord,
         viewSize: CGFloat,
         imageCache: ImageCache? = nil,
-        loader: AlbumArtworkLoader = AlbumArtworkLoader()
+        loader: AlbumArtworkLoader = AlbumArtworkLoader(),
+        displayScale: CGFloat? = nil
     ) {
         self.album = album
         self.viewSize = viewSize
         self.imageCache = imageCache
+        self.displayScaleOverride = displayScale
         _loader = State(initialValue: loader)
     }
 
     var body: some View {
-        let pixelSize = Int((viewSize * displayScale).rounded())
+        let scale = displayScaleOverride ?? environmentDisplayScale
+        let pixelSize = Int((viewSize * scale).rounded())
         let loadKey = AlbumArtworkLoadKey(albumID: album.id, pixelSize: pixelSize)
         AlbumArtworkContent(phase: loader.phase(for: loadKey), viewSize: viewSize)
             .task(id: loadKey) {

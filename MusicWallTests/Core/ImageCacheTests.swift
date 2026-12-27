@@ -496,6 +496,25 @@ import UIKit
         #expect(session.dataCalls == [remoteURL])
     }
 
+    @Test func missingCacheDirectoryIsCreatedOnDownload() async throws {
+        let root = try makeTempCacheDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let cacheDir = root.appendingPathComponent("nested/cache", isDirectory: true)
+
+        let remoteURL = URL(string: "https://example.com/art.png")!
+        let provider = MockArtworkProvider()
+        provider.artworkURLHandler = { _, _, _ in remoteURL }
+        let session = MockURLSession()
+        session.dataHandler = { _ in (Self.validPNGData, Self.makeHTTPResponse(url: remoteURL)) }
+        let cache = makeCache(artworkProvider: provider, session: session, cacheDirectory: cacheDir)
+
+        let image = await cache.loadImage(albumID: "album-missing-dir", size: 100)
+
+        let localURL = Self.cachedFile(in: cacheDir, albumID: "album-missing-dir", size: 100)
+        #expect(image != nil)
+        #expect(FileManager.default.fileExists(atPath: localURL.path))
+    }
+
     @Test func maliciousAlbumIDsStayInsideCacheDirectory() async throws {
         let root = try makeTempCacheDirectory()
         defer { try? FileManager.default.removeItem(at: root) }

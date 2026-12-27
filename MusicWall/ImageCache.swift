@@ -110,6 +110,7 @@ struct ImageCache: @unchecked Sendable {
                 return nil
             }
             do {
+                try fileManager.createDirectory(at: cacheDirectory, withIntermediateDirectories: true)
                 try data.write(to: localURL, options: .atomic)
             } catch {
                 // A cache write failure must not hide a valid decoded image.
