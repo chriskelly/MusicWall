@@ -49,11 +49,11 @@ import UIKit
     }
 
     private func waitForWaiter(on coalescer: ArtworkRequestCoalescer, key: URL) async -> Bool {
-        for _ in 0..<200 {
+        for _ in 0..<10_000 {
             if await coalescer.waiterCount(for: key) == 1 {
                 return true
             }
-            try? await Task.sleep(for: .milliseconds(5))
+            await Task.yield()
         }
         return false
     }
@@ -565,18 +565,15 @@ import UIKit
             await gate.hold()
             return (Self.validPNGData, Self.makeHTTPResponse(url: remoteURL))
         }
-        let coalescer = ArtworkRequestCoalescer()
         let firstCache = makeCache(
             artworkProvider: provider,
             session: session,
-            cacheDirectory: cacheDir,
-            coalescer: coalescer
+            cacheDirectory: cacheDir
         )
         let secondCache = makeCache(
             artworkProvider: provider,
             session: session,
-            cacheDirectory: cacheDir,
-            coalescer: coalescer
+            cacheDirectory: cacheDir
         )
 
         let albumID = "album-shared"
@@ -585,7 +582,7 @@ import UIKit
         let first = Task { await firstCache.loadImage(albumID: albumID, size: 100) }
         await gate.waitUntilStarted()
         let second = Task { await secondCache.loadImage(albumID: albumID, size: 100) }
-        let joined = await waitForWaiter(on: coalescer, key: localURL)
+        let joined = await waitForWaiter(on: ImageCache.sharedCoalescer, key: localURL)
         let heldCount = await gate.heldCount()
         await gate.release()
         let firstImage = await first.value

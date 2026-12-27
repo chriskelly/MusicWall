@@ -1,14 +1,13 @@
 import Foundation
 
 actor AsyncTestGate {
-    private var started = false
     private var startWaiters: [CheckedContinuation<Void, Never>] = []
     private var releaseWaiters: [CheckedContinuation<Void, Never>] = []
     private var isReleased = false
     private var holds = 0
 
     func waitUntilStarted() async {
-        if started {
+        if holds > 0 {
             return
         }
         await withCheckedContinuation { continuation in
@@ -18,7 +17,6 @@ actor AsyncTestGate {
 
     func hold() async {
         holds += 1
-        started = true
         let pendingStarts = startWaiters
         startWaiters.removeAll()
         for continuation in pendingStarts {

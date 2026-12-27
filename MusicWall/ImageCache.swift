@@ -55,7 +55,7 @@ struct ImageCache: @unchecked Sendable {
     private let cacheDirectory: URL
     private let coalescer: ArtworkRequestCoalescer
 
-    private static let sharedCoalescer = ArtworkRequestCoalescer()
+    static let sharedCoalescer = ArtworkRequestCoalescer()
 
     init(
         artworkProvider: any ArtworkProvider,
@@ -126,12 +126,9 @@ struct ImageCache: @unchecked Sendable {
         let data: Data
         do {
             data = try Data(contentsOf: url)
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
+            return .missing
         } catch {
-            let nsError = error as NSError
-            if nsError.domain == NSCocoaErrorDomain,
-               nsError.code == NSFileReadNoSuchFileError {
-                return .missing
-            }
             return .corrupt
         }
         guard let image = Self.decodeImage(from: data, maxPixelSize: maxPixelSize) else {
@@ -215,9 +212,6 @@ struct ImageCache: @unchecked Sendable {
         let start = data.startIndex
         func byte(at offset: Int) -> UInt8 {
             data[start + offset]
-        }
-        guard byte(at: 0) == 0xFF, byte(at: 1) == 0xD8 else {
-            return false
         }
 
         var offset = 2

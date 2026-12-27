@@ -307,6 +307,11 @@ struct AlbumArtworkContent: View {
 }
 
 struct AlbumArtwork: View {
+    private struct LoadKey: Hashable {
+        let albumID: AlbumID
+        let pixelSize: Int
+    }
+
     let album: AlbumRecord
     let viewSize: CGFloat
     private let imageCache: ImageCache?
@@ -328,9 +333,10 @@ struct AlbumArtwork: View {
     }
 
     var body: some View {
+        let pixelSize = Int((viewSize * displayScale).rounded())
+        let loadKey = LoadKey(albumID: album.id, pixelSize: pixelSize)
         AlbumArtworkContent(phase: loader.phase, viewSize: viewSize)
-            .task {
-                let pixelSize = Int((viewSize * displayScale).rounded())
+            .task(id: loadKey) {
                 let cache = imageCache ?? ImageCache(artworkProvider: artworkProvider)
                 await loader.load {
                     await cache.loadImage(albumID: album.id.rawValue, size: pixelSize)

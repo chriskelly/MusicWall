@@ -1,3 +1,4 @@
+import Observation
 import SwiftUI
 import Testing
 import UIKit
@@ -324,6 +325,50 @@ struct LayoutViewsTests {
     }
 
     @Test @MainActor
+    func albumArtwork_albumChangeRestartsLoad() async throws {
+        let firstAlbum = AlbumFixtures.record(id: "album-first", title: "A", artistName: "B")
+        let secondAlbum = AlbumFixtures.record(id: "album-second", title: "C", artistName: "D")
+        let cacheDir = try makeTempCacheDirectory()
+        defer { try? FileManager.default.removeItem(at: cacheDir) }
+        let remoteURL = URL(string: "https://example.com/art.png")!
+        let provider = MockArtworkProvider()
+        provider.artworkURLHandler = { albumID, _, _ in
+            albumID == firstAlbum.id ? remoteURL : nil
+        }
+        let session = MockURLSession()
+        session.dataHandler = { _ in
+            (Self.validPNGData, Self.makeHTTPResponse(url: remoteURL))
+        }
+        let cache = ImageCache(
+            artworkProvider: provider,
+            session: session,
+            cacheDirectory: cacheDir
+        )
+        let loader = AlbumArtworkLoader()
+        let model = AlbumSwitcherModel(album: firstAlbum)
+        let view = AlbumArtworkSwitcher(model: model, cache: cache, loader: loader)
+            .environment(\.displayScale, 2)
+
+        try await ViewHosting.host(view) {
+            await waitUntil {
+                if case .loaded = loader.phase {
+                    return true
+                }
+                return false
+            }
+            model.album = secondAlbum
+            await waitUntil {
+                if case .failed = loader.phase {
+                    return true
+                }
+                return false
+            }
+            #expect(provider.artworkURLCalls.map(\.0) == [firstAlbum.id, secondAlbum.id])
+            _ = try view.inspect().find(text: "Artwork unavailable")
+        }
+    }
+
+    @Test @MainActor
     func albumArtworkContent_failedShowsLabeledFallback() throws {
         let sut = AlbumArtworkContent(phase: .failed, viewSize: 60)
 
@@ -568,6 +613,31 @@ struct LayoutViewsTests {
             #expect(calls.first?.2 == 120)
             _ = try view.inspect().find(text: "Artwork unavailable")
         }
+    }
+}
+
+@MainActor
+@Observable
+private final class AlbumSwitcherModel {
+    var album: AlbumRecord
+
+    init(album: AlbumRecord) {
+        self.album = album
+    }
+}
+
+private struct AlbumArtworkSwitcher: View {
+    @Bindable var model: AlbumSwitcherModel
+    let cache: ImageCache
+    let loader: AlbumArtworkLoader
+
+    var body: some View {
+        AlbumArtwork(
+            album: model.album,
+            viewSize: 60,
+            imageCache: cache,
+            loader: loader
+        )
     }
 }
 
