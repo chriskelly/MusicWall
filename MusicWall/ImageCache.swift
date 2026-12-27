@@ -10,35 +10,33 @@ import UIKit
 
 actor ArtworkRequestCoalescer {
     private var inFlight: [URL: Task<UIImage?, Never>] = [:]
-    #if DEBUG
     private var waiters: [URL: Int] = [:]
-    #endif
 
     func run(for key: URL, operation: @escaping @Sendable () async -> UIImage?) async -> UIImage? {
         if let existing = inFlight[key] {
-            #if DEBUG
             waiters[key, default: 0] += 1
-            #endif
             let image = await existing.value
-            #if DEBUG
             let remaining = (waiters[key] ?? 1) - 1
             waiters[key] = remaining > 0 ? remaining : nil
-            #endif
             return image
         }
-        let task = Task { await operation() }
+        let task = Task { [weak self] in
+            let image = await operation()
+            await self?.finish(key)
+            return image
+        }
         inFlight[key] = task
-        let image = await task.value
-        inFlight.removeValue(forKey: key)
-        return image
+        return await task.value
     }
 
-    #if DEBUG
+    private func finish(_ key: URL) {
+        inFlight.removeValue(forKey: key)
+    }
+
     /// Number of callers currently awaiting another caller's in-flight task for `key`.
     func waiterCount(for key: URL) -> Int {
         waiters[key, default: 0]
     }
-    #endif
 }
 
 // FileManager is not Sendable; cache reads/writes use a dedicated directory synchronously.
@@ -214,6 +212,9 @@ struct ImageCache: @unchecked Sendable {
             data[start + offset]
         }
 
+        // Walk JPEG marker segments until EOI. Inside SOS scan data, FF 00 is byte stuffing
+        // and FF D0...D7 are restart markers; other FF markers end the scan (offset rewinds to
+        // the last FF so the outer loop can parse that marker).
         var offset = 2
         while offset < count {
             guard byte(at: offset) == 0xFF else {

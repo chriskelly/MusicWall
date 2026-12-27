@@ -266,6 +266,42 @@ import UIKit
         }
     }
 
+    @Test func malformedImageContainersAreRejectedAndNotCached() async throws {
+        var pngBadLength = Self.validPNGData
+        pngBadLength[8] = 0xFF
+        let cases: [(data: Data, contentType: String)] = [
+            (pngBadLength, "image/png"),
+            (Self.validPNGData + Data([0x00]), "image/png"),
+            (Data([0xFF, 0xD8, 0xFF, 0xE0, 0x00]), "image/jpeg"),
+            (Data([0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x01, 0x00]), "image/jpeg"),
+            (Data([0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x00, 0x00]), "image/jpeg"),
+            (Data(Self.validJPEGData.dropLast(10)), "image/jpeg")
+        ]
+        let remoteURL = URL(string: "https://example.com/art")!
+
+        for (index, testCase) in cases.enumerated() {
+            let cacheDir = try makeTempCacheDirectory()
+            defer { try? FileManager.default.removeItem(at: cacheDir) }
+            let albumID = "album-malformed-\(index)"
+            let provider = MockArtworkProvider()
+            provider.artworkURLHandler = { _, _, _ in remoteURL }
+            let session = MockURLSession()
+            session.dataHandler = { _ in
+                (
+                    testCase.data,
+                    Self.makeHTTPResponse(url: remoteURL, contentType: testCase.contentType)
+                )
+            }
+            let cache = makeCache(artworkProvider: provider, session: session, cacheDirectory: cacheDir)
+
+            let image = await cache.loadImage(albumID: albumID, size: 100)
+
+            let localURL = Self.cachedFile(in: cacheDir, albumID: albumID, size: 100)
+            #expect(image == nil)
+            #expect(FileManager.default.fileExists(atPath: localURL.path) == false)
+        }
+    }
+
     @Test func loadImageAcceptsValidJPEGWithTrailingDataAndCaches() async throws {
         let cacheDir = try makeTempCacheDirectory()
         defer { try? FileManager.default.removeItem(at: cacheDir) }

@@ -246,6 +246,11 @@ private extension View {
     }
 }
 
+struct AlbumArtworkLoadKey: Hashable {
+    let albumID: AlbumID
+    let pixelSize: Int
+}
+
 @MainActor
 @Observable
 final class AlbumArtworkLoader {
@@ -256,9 +261,14 @@ final class AlbumArtworkLoader {
     }
 
     private(set) var phase: Phase = .loading
+    private var currentKey: AlbumArtworkLoadKey?
     private var loadGeneration = 0
 
-    func load(using operation: @escaping @Sendable () async -> UIImage?) async {
+    func load(
+        key: AlbumArtworkLoadKey,
+        using operation: @escaping @Sendable () async -> UIImage?
+    ) async {
+        currentKey = key
         loadGeneration += 1
         let generation = loadGeneration
         switch phase {
@@ -272,6 +282,10 @@ final class AlbumArtworkLoader {
             return
         }
         phase = image.map(Phase.loaded) ?? .failed
+    }
+
+    func phase(for key: AlbumArtworkLoadKey) -> Phase {
+        currentKey?.albumID == key.albumID ? phase : .loading
     }
 }
 
@@ -307,11 +321,6 @@ struct AlbumArtworkContent: View {
 }
 
 struct AlbumArtwork: View {
-    private struct LoadKey: Hashable {
-        let albumID: AlbumID
-        let pixelSize: Int
-    }
-
     let album: AlbumRecord
     let viewSize: CGFloat
     private let imageCache: ImageCache?
@@ -334,11 +343,11 @@ struct AlbumArtwork: View {
 
     var body: some View {
         let pixelSize = Int((viewSize * displayScale).rounded())
-        let loadKey = LoadKey(albumID: album.id, pixelSize: pixelSize)
-        AlbumArtworkContent(phase: loader.phase, viewSize: viewSize)
+        let loadKey = AlbumArtworkLoadKey(albumID: album.id, pixelSize: pixelSize)
+        AlbumArtworkContent(phase: loader.phase(for: loadKey), viewSize: viewSize)
             .task(id: loadKey) {
                 let cache = imageCache ?? ImageCache(artworkProvider: artworkProvider)
-                await loader.load {
+                await loader.load(key: loadKey) {
                     await cache.loadImage(albumID: album.id.rawValue, size: pixelSize)
                 }
             }

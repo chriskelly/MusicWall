@@ -9,6 +9,10 @@ struct LayoutViewsTests {
     private static let validPNGData = Data(
         base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
     )!
+    private static let defaultLoadKey = AlbumArtworkLoadKey(
+        albumID: AlbumID(rawValue: "album-a"),
+        pixelSize: 60
+    )
 
     private func makeTempCacheDirectory() throws -> URL {
         let url = FileManager.default.temporaryDirectory
@@ -289,7 +293,7 @@ struct LayoutViewsTests {
         let loader = AlbumArtworkLoader()
         let image = UIImage()
 
-        await loader.load { image }
+        await loader.load(key: Self.defaultLoadKey) { image }
 
         guard case .loaded(let loaded) = loader.phase else {
             Issue.record("Expected loaded phase")
@@ -302,7 +306,7 @@ struct LayoutViewsTests {
     func albumArtworkLoader_publishesFailedForNilImage() async {
         let loader = AlbumArtworkLoader()
 
-        await loader.load { nil }
+        await loader.load(key: Self.defaultLoadKey) { nil }
 
         guard case .failed = loader.phase else {
             Issue.record("Expected failed phase")
@@ -357,6 +361,7 @@ struct LayoutViewsTests {
                 return false
             }
             model.album = secondAlbum
+            _ = try view.inspect().find(ViewType.ProgressView.self)
             await waitUntil {
                 if case .failed = loader.phase {
                     return true
@@ -389,14 +394,14 @@ struct LayoutViewsTests {
         let latestImage = UIImage()
 
         let staleLoad = Task {
-            await loader.load {
+            await loader.load(key: Self.defaultLoadKey) {
                 await gate.hold()
                 return staleImage
             }
         }
         await gate.waitUntilStarted()
         let latestLoad = Task {
-            await loader.load { latestImage }
+            await loader.load(key: Self.defaultLoadKey) { latestImage }
         }
         await latestLoad.value
         await gate.release()
@@ -413,12 +418,12 @@ struct LayoutViewsTests {
     func albumArtworkLoader_reloadFromLoadedShowsLoadingThenResult() async {
         let loader = AlbumArtworkLoader()
         let firstImage = UIImage()
-        await loader.load { firstImage }
+        await loader.load(key: Self.defaultLoadKey) { firstImage }
         let gate = AsyncTestGate()
         let nextImage = UIImage()
 
         let reload = Task {
-            await loader.load {
+            await loader.load(key: Self.defaultLoadKey) {
                 await gate.hold()
                 return nextImage
             }
@@ -441,12 +446,12 @@ struct LayoutViewsTests {
     @Test @MainActor
     func albumArtworkLoader_reloadFromFailedShowsLoadingThenResult() async {
         let loader = AlbumArtworkLoader()
-        await loader.load { nil }
+        await loader.load(key: Self.defaultLoadKey) { nil }
         let gate = AsyncTestGate()
         let nextImage = UIImage()
 
         let reload = Task {
-            await loader.load {
+            await loader.load(key: Self.defaultLoadKey) {
                 await gate.hold()
                 return nextImage
             }
@@ -473,7 +478,7 @@ struct LayoutViewsTests {
         let image = UIImage()
 
         let load = Task {
-            await loader.load {
+            await loader.load(key: Self.defaultLoadKey) {
                 await gate.hold()
                 return image
             }
