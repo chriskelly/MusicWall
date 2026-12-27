@@ -7,7 +7,7 @@ enum UITestFixtures {
         return calendar
     }
 
-    private static func utcDate(year: Int, month: Int, day: Int) -> Date {
+    static func utcDate(year: Int, month: Int, day: Int) -> Date {
         utcCalendar.date(from: DateComponents(year: year, month: month, day: day))!
     }
 

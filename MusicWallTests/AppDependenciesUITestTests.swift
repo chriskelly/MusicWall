@@ -1,17 +1,17 @@
+import Foundation
 import Testing
 @testable import MusicWall
 
 struct AppDependenciesUITestTests {
     @Test
     func uiTestFixtures_matchAlbumFixturesBaseTrio() {
-        let ui = UITestFixtures.baseTrio
-        let unit = AlbumFixtures.baseTrio
-        #expect(ui.count == unit.count)
-        for (left, right) in zip(ui, unit) {
-            #expect(left.id == right.id)
-            #expect(left.title == right.title)
-            #expect(left.artistName == right.artistName)
-        }
+        #expect(UITestFixtures.baseTrio == AlbumFixtures.baseTrio)
+    }
+
+    @Test
+    func utcDate_buildsMidnightUTC() {
+        let date = UITestFixtures.utcDate(year: 2011, month: 11, day: 15)
+        #expect(date == Date(timeIntervalSince1970: 1_321_315_200)) // 2011-11-15T00:00:00Z
     }
 
     @Test
