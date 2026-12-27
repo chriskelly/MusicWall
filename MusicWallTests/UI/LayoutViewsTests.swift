@@ -1,5 +1,6 @@
 import SwiftUI
 import Testing
+import UIKit
 import ViewInspector
 @testable import MusicWall
 
@@ -259,6 +260,61 @@ struct LayoutViewsTests {
                 #expect(fixture.playback.pauseCallCount == 1)
                 #expect(fixture.viewModel.snackbar == nil)
             }
+        }
+    }
+
+    @Test @MainActor
+    func albumArtworkLoader_publishesLoadedImage() async {
+        let loader = AlbumArtworkLoader()
+        let image = UIImage()
+
+        await loader.load(albumID: AlbumID(rawValue: "album-a"), pixelSize: 60) { _, _ in
+            image
+        }
+
+        guard case .loaded(let loaded) = loader.phase else {
+            Issue.record("Expected loaded phase")
+            return
+        }
+        #expect(loaded === image)
+    }
+
+    @Test @MainActor
+    func albumArtworkLoader_publishesFailedForNilImage() async {
+        let loader = AlbumArtworkLoader()
+
+        await loader.load(albumID: AlbumID(rawValue: "album-a"), pixelSize: 60) { _, _ in
+            nil
+        }
+
+        guard case .failed = loader.phase else {
+            Issue.record("Expected failed phase")
+            return
+        }
+    }
+
+    @Test @MainActor
+    func albumArtworkContent_loadingShowsProgressView() throws {
+        let sut = AlbumArtworkContent(phase: .loading, viewSize: 60)
+
+        _ = try sut.inspect().find(ViewType.ProgressView.self)
+    }
+
+    @Test @MainActor
+    func albumArtworkContent_loadedShowsImage() throws {
+        let sut = AlbumArtworkContent(phase: .loaded(UIImage()), viewSize: 60)
+
+        _ = try sut.inspect().find(ViewType.Image.self)
+    }
+
+    @Test @MainActor
+    func albumArtworkContent_failedShowsFallbackSymbol() throws {
+        let sut = AlbumArtworkContent(phase: .failed, viewSize: 60)
+
+        let image = try sut.inspect().find(ViewType.Image.self)
+        #expect(try image.labelView().string() == "music.note")
+        #expect(throws: (any Error).self) {
+            _ = try sut.inspect().find(ViewType.ProgressView.self)
         }
     }
 }

@@ -5,7 +5,9 @@
 //  Created by Chris Kelly on 10/1/25.
 //
 
+import Observation
 import SwiftUI
+import UIKit
 
 struct LayoutContainer<Content: View>: View {
     let store: AlbumStore
@@ -244,28 +246,85 @@ private extension View {
     }
 }
 
+@MainActor
+@Observable
+final class AlbumArtworkLoader {
+    enum Phase {
+        case loading
+        case loaded(UIImage)
+        case failed
+    }
+
+    private(set) var phase: Phase = .loading
+
+    func load(
+        albumID: AlbumID,
+        pixelSize: Int,
+        using loadImage: @escaping @Sendable (AlbumID, Int) async -> UIImage?
+    ) async {
+        phase = .loading
+        if let image = await loadImage(albumID, pixelSize) {
+            phase = .loaded(image)
+        } else {
+            phase = .failed
+        }
+    }
+}
+
+struct AlbumArtworkContent: View {
+    let phase: AlbumArtworkLoader.Phase
+    let viewSize: CGFloat
+
+    var body: some View {
+        Group {
+            switch phase {
+            case .loading:
+                ProgressView()
+            case .loaded(let image):
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFit()
+            case .failed:
+                Image(systemName: "music.note")
+                    .resizable()
+                    .scaledToFit()
+                    .foregroundStyle(.secondary)
+                    .padding(viewSize * 0.25)
+            }
+        }
+        .frame(width: viewSize, height: viewSize)
+        .accessibilityLabel(accessibilityLabel)
+    }
+
+    private var accessibilityLabel: String {
+        switch phase {
+        case .loading:
+            "Loading artwork"
+        case .loaded:
+            "Album artwork"
+        case .failed:
+            "Artwork unavailable"
+        }
+    }
+}
+
 struct AlbumArtwork: View {
     let album: AlbumRecord
     let viewSize: CGFloat
 
     @Environment(\.artworkProvider) private var artworkProvider
     @Environment(\.displayScale) private var displayScale
-    @State private var imageURL: URL?
-    
+    @State private var loader = AlbumArtworkLoader()
+
     var body: some View {
-        AsyncImage(url: imageURL) { image in
-            image
-                .resizable()
-                .scaledToFit()
-                .frame(width: viewSize, height: viewSize)
-        } placeholder: {
-            ProgressView()
-        }
-        .task {
-            let pixelSize = Int((viewSize * displayScale).rounded())
-            imageURL = await ImageCache(artworkProvider: artworkProvider)
-                .getArtwork(albumID: album.id.rawValue, size: pixelSize)
-        }
+        AlbumArtworkContent(phase: loader.phase, viewSize: viewSize)
+            .task {
+                let pixelSize = Int((viewSize * displayScale).rounded())
+                await loader.load(albumID: album.id, pixelSize: pixelSize) { albumID, size in
+                    await ImageCache(artworkProvider: artworkProvider)
+                        .loadImage(albumID: albumID.rawValue, size: size)
+                }
+            }
     }
 }
 

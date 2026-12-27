@@ -71,6 +71,11 @@ struct ImageCache: @unchecked Sendable {
         await resolveArtwork(albumID: albumID, size: size)?.url
     }
 
+    /// Returns the decoded cached or downloaded artwork image, or nil on failure.
+    func loadImage(albumID: String, size: Int) async -> UIImage? {
+        await resolveArtwork(albumID: albumID, size: size)?.image
+    }
+
     private func resolveArtwork(albumID: String, size: Int) async -> (url: URL, image: UIImage)? {
         let localURL = cacheDirectory.appendingPathComponent(
             Self.cacheFilename(albumID: albumID, size: size)

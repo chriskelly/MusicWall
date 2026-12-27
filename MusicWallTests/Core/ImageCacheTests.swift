@@ -417,6 +417,101 @@ import UIKit
         #expect(FileManager.default.fileExists(atPath: localURL.path))
     }
 
+    @Test func loadImageDecodesValidCachedImage() async throws {
+        let cacheDir = try makeTempCacheDirectory()
+        defer { try? FileManager.default.removeItem(at: cacheDir) }
+
+        let albumID = "album-6"
+        let cachedFile = Self.cachedFile(in: cacheDir, albumID: albumID, size: 100)
+        try Self.validPNGData.write(to: cachedFile)
+
+        let provider = MockArtworkProvider()
+        let session = MockURLSession()
+        let cache = makeCache(artworkProvider: provider, session: session, cacheDirectory: cacheDir)
+
+        let image = await cache.loadImage(albumID: albumID, size: 100)
+
+        #expect(image != nil)
+        #expect(image?.size == CGSize(width: 1, height: 1))
+        #expect(provider.artworkURLCalls.isEmpty)
+        #expect(session.dataCalls.isEmpty)
+    }
+
+    @Test func loadImageDecodesValidJPEGCachedImage() async throws {
+        let cacheDir = try makeTempCacheDirectory()
+        defer { try? FileManager.default.removeItem(at: cacheDir) }
+
+        let albumID = "album-7"
+        let cachedFile = Self.cachedFile(in: cacheDir, albumID: albumID, size: 100)
+        try Self.validJPEGData.write(to: cachedFile)
+
+        let provider = MockArtworkProvider()
+        let session = MockURLSession()
+        let cache = makeCache(artworkProvider: provider, session: session, cacheDirectory: cacheDir)
+
+        let image = await cache.loadImage(albumID: albumID, size: 100)
+
+        #expect(image != nil)
+        #expect(provider.artworkURLCalls.isEmpty)
+        #expect(session.dataCalls.isEmpty)
+    }
+
+    @Test func loadImageDownloadsAndDecodesOnCacheMiss() async throws {
+        let cacheDir = try makeTempCacheDirectory()
+        defer { try? FileManager.default.removeItem(at: cacheDir) }
+
+        let remoteURL = URL(string: "https://example.com/art.png")!
+        let provider = MockArtworkProvider()
+        provider.artworkURLHandler = { _, _, _ in remoteURL }
+        let session = MockURLSession()
+        session.dataHandler = { _ in (Self.validPNGData, Self.makeHTTPResponse(url: remoteURL)) }
+        let cache = makeCache(artworkProvider: provider, session: session, cacheDirectory: cacheDir)
+
+        let image = await cache.loadImage(albumID: "album-8", size: 100)
+
+        let localURL = Self.cachedFile(in: cacheDir, albumID: "album-8", size: 100)
+        #expect(image != nil)
+        #expect(FileManager.default.fileExists(atPath: localURL.path))
+        #expect(provider.artworkURLCalls.count == 1)
+        #expect(session.dataCalls == [remoteURL])
+    }
+
+    @Test func loadImageReturnsNilWhenCacheIsCorruptAndArtworkUnavailable() async throws {
+        let cacheDir = try makeTempCacheDirectory()
+        defer { try? FileManager.default.removeItem(at: cacheDir) }
+
+        let albumID = "album-9"
+        let localURL = Self.cachedFile(in: cacheDir, albumID: albumID, size: 100)
+        try Self.corruptImageData.write(to: localURL)
+
+        let provider = MockArtworkProvider()
+        let session = MockURLSession()
+        let cache = makeCache(artworkProvider: provider, session: session, cacheDirectory: cacheDir)
+
+        let image = await cache.loadImage(albumID: albumID, size: 100)
+
+        #expect(image == nil)
+        #expect(FileManager.default.fileExists(atPath: localURL.path) == false)
+    }
+
+    @Test func loadImageReturnsNilWhenDownloadFails() async throws {
+        let cacheDir = try makeTempCacheDirectory()
+        defer { try? FileManager.default.removeItem(at: cacheDir) }
+
+        let remoteURL = URL(string: "https://example.com/art.png")!
+        let provider = MockArtworkProvider()
+        provider.artworkURLHandler = { _, _, _ in remoteURL }
+        let session = MockURLSession()
+        session.dataHandler = { _ in throw URLError(.notConnectedToInternet) }
+        let cache = makeCache(artworkProvider: provider, session: session, cacheDirectory: cacheDir)
+
+        let image = await cache.loadImage(albumID: "album-10", size: 100)
+
+        let localURL = Self.cachedFile(in: cacheDir, albumID: "album-10", size: 100)
+        #expect(image == nil)
+        #expect(FileManager.default.fileExists(atPath: localURL.path) == false)
+    }
+
     @Test func failedCoalescedRequestCleansUpAndAllowsRetry() async throws {
         let cacheDir = try makeTempCacheDirectory()
         defer { try? FileManager.default.removeItem(at: cacheDir) }
