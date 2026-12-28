@@ -228,15 +228,10 @@ final class CarPlayCoordinator {
                 let key = CarPlayArtworkCache.Key(albumID: albumID, pixelSize: pixelSize)
                 group.addTask { [imageCache] in
                     guard
-                        let url = await imageCache.getArtwork(
+                        let image = await imageCache.loadImage(
                             albumID: albumID.rawValue,
                             size: pixelSize
                         )
-                    else { return nil }
-
-                    guard
-                        let data = try? Data(contentsOf: url),
-                        let image = UIImage(data: data)
                     else { return nil }
 
                     return (key, image)

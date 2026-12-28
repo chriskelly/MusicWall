@@ -5,7 +5,9 @@
 //  Created by Chris Kelly on 10/1/25.
 //
 
+import Observation
 import SwiftUI
+import UIKit
 
 struct LayoutContainer<Content: View>: View {
     let store: AlbumStore
@@ -244,28 +246,115 @@ private extension View {
     }
 }
 
+struct AlbumArtworkLoadKey: Hashable {
+    let albumID: AlbumID
+    let pixelSize: Int
+}
+
+@MainActor
+@Observable
+final class AlbumArtworkLoader {
+    enum Phase {
+        case loading
+        case loaded(UIImage)
+        case failed
+    }
+
+    private(set) var phase: Phase = .loading
+    private var currentKey: AlbumArtworkLoadKey?
+    private var loadGeneration = 0
+
+    func load(
+        key: AlbumArtworkLoadKey,
+        using operation: @escaping @Sendable () async -> UIImage?
+    ) async {
+        currentKey = key
+        loadGeneration += 1
+        let generation = loadGeneration
+        switch phase {
+        case .loading:
+            break
+        case .loaded, .failed:
+            phase = .loading
+        }
+        let image = await operation()
+        guard generation == loadGeneration, !Task.isCancelled else {
+            return
+        }
+        phase = image.map(Phase.loaded) ?? .failed
+    }
+
+    func phase(for key: AlbumArtworkLoadKey) -> Phase {
+        currentKey == key ? phase : .loading
+    }
+}
+
+struct AlbumArtworkContent: View {
+    let phase: AlbumArtworkLoader.Phase
+    let viewSize: CGFloat
+
+    var body: some View {
+        Group {
+            switch phase {
+            case .loading:
+                ProgressView()
+            case .loaded(let image):
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFit()
+            case .failed:
+                Label {
+                    Text("Artwork unavailable")
+                } icon: {
+                    Image(systemName: "music.note")
+                        .resizable()
+                        .scaledToFit()
+                        .foregroundStyle(.secondary)
+                        .padding(viewSize * 0.25)
+                }
+                .labelStyle(.iconOnly)
+                .accessibilityLabel("Artwork unavailable")
+            }
+        }
+        .frame(width: viewSize, height: viewSize)
+    }
+}
+
 struct AlbumArtwork: View {
     let album: AlbumRecord
     let viewSize: CGFloat
+    private let imageCache: ImageCache?
+    private let displayScaleOverride: CGFloat?
 
     @Environment(\.artworkProvider) private var artworkProvider
-    @Environment(\.displayScale) private var displayScale
-    @State private var imageURL: URL?
-    
+    @Environment(\.displayScale) private var environmentDisplayScale
+    @State private var loader: AlbumArtworkLoader
+
+    init(
+        album: AlbumRecord,
+        viewSize: CGFloat,
+        imageCache: ImageCache? = nil,
+        loader: AlbumArtworkLoader = AlbumArtworkLoader(),
+        displayScale: CGFloat? = nil
+    ) {
+        self.album = album
+        self.viewSize = viewSize
+        self.imageCache = imageCache
+        self.displayScaleOverride = displayScale
+        _loader = State(initialValue: loader)
+    }
+
     var body: some View {
-        AsyncImage(url: imageURL) { image in
-            image
-                .resizable()
-                .scaledToFit()
-                .frame(width: viewSize, height: viewSize)
-        } placeholder: {
-            ProgressView()
-        }
-        .task {
-            let pixelSize = Int((viewSize * displayScale).rounded())
-            imageURL = await ImageCache(artworkProvider: artworkProvider)
-                .getArtwork(albumID: album.id.rawValue, size: pixelSize)
-        }
+        let scale = displayScaleOverride ?? environmentDisplayScale
+        let pixelSize = Int((viewSize * scale).rounded())
+        let loadKey = AlbumArtworkLoadKey(albumID: album.id, pixelSize: pixelSize)
+        AlbumArtworkContent(phase: loader.phase(for: loadKey), viewSize: viewSize)
+            .task(id: loadKey) {
+                let cache = imageCache ?? ImageCache(artworkProvider: artworkProvider)
+                await loader.load(key: loadKey) {
+                    await cache.loadImage(albumID: album.id.rawValue, size: pixelSize)
+                }
+            }
     }
 }
 
