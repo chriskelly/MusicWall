@@ -289,47 +289,130 @@ struct LayoutViewsTests {
     }
 
     @Test @MainActor
-    func albumArtworkLoader_publishesLoadedImage() async {
+    func albumArtworkLoader_loadsFailsAndTracksKeys() async {
         let loader = AlbumArtworkLoader()
         let image = UIImage()
+        let key120 = AlbumArtworkLoadKey(albumID: AlbumID(rawValue: "album-a"), pixelSize: 120)
+        let key180 = AlbumArtworkLoadKey(albumID: key120.albumID, pixelSize: 180)
 
-        await loader.load(key: Self.defaultLoadKey) { image }
+        await loader.load(key: key120) { image }
 
-        guard case .loaded(let loaded) = loader.phase else {
-            Issue.record("Expected loaded phase")
+        guard case .loaded(let loaded) = loader.phase(for: key120) else {
+            Issue.record("Expected loaded phase for matching key")
             return
         }
         #expect(loaded === image)
-    }
+        guard case .loading = loader.phase(for: key180) else {
+            Issue.record("Expected loading phase for different pixel size")
+            return
+        }
 
-    @Test @MainActor
-    func albumArtworkLoader_publishesFailedForNilImage() async {
-        let loader = AlbumArtworkLoader()
+        await loader.load(key: key120) { nil }
 
-        await loader.load(key: Self.defaultLoadKey) { nil }
-
-        guard case .failed = loader.phase else {
+        guard case .failed = loader.phase(for: key120) else {
             Issue.record("Expected failed phase")
             return
         }
     }
 
     @Test @MainActor
-    func albumArtworkContent_loadingShowsProgressView() throws {
-        let sut = AlbumArtworkContent(phase: .loading, viewSize: 60)
+    func albumArtworkLoader_reloadsForLoadedAndFailedStates() async {
+        let initialImages: [UIImage?] = [UIImage(), nil]
 
-        _ = try sut.inspect().find(ViewType.ProgressView.self)
+        for initialImage in initialImages {
+            let loader = AlbumArtworkLoader()
+            await loader.load(key: Self.defaultLoadKey) { initialImage }
+            let gate = AsyncTestGate()
+            let nextImage = UIImage()
+
+            let reload = Task {
+                await loader.load(key: Self.defaultLoadKey) {
+                    await gate.hold()
+                    return nextImage
+                }
+            }
+            await gate.waitUntilStarted()
+            guard case .loading = loader.phase(for: Self.defaultLoadKey) else {
+                Issue.record("Expected loading while reloading")
+                return
+            }
+            await gate.release()
+            await reload.value
+
+            guard case .loaded(let loaded) = loader.phase(for: Self.defaultLoadKey) else {
+                Issue.record("Expected loaded phase")
+                return
+            }
+            #expect(loaded === nextImage)
+        }
     }
 
     @Test @MainActor
-    func albumArtworkContent_loadedShowsImage() throws {
-        let sut = AlbumArtworkContent(phase: .loaded(UIImage()), viewSize: 60)
+    func albumArtworkLoader_ignoresStaleAndCancelledLoads() async {
+        let staleLoader = AlbumArtworkLoader()
+        let staleGate = AsyncTestGate()
+        let staleImage = UIImage()
+        let latestImage = UIImage()
 
-        _ = try sut.inspect().find(ViewType.Image.self)
+        let staleLoad = Task {
+            await staleLoader.load(key: Self.defaultLoadKey) {
+                await staleGate.hold()
+                return staleImage
+            }
+        }
+        await staleGate.waitUntilStarted()
+        let latestLoad = Task {
+            await staleLoader.load(key: Self.defaultLoadKey) { latestImage }
+        }
+        await latestLoad.value
+        await staleGate.release()
+        await staleLoad.value
+
+        guard case .loaded(let staleResult) = staleLoader.phase(for: Self.defaultLoadKey) else {
+            Issue.record("Expected loaded phase after stale result")
+            return
+        }
+        #expect(staleResult === latestImage)
+
+        let cancelLoader = AlbumArtworkLoader()
+        let cancelGate = AsyncTestGate()
+        let cancelLoad = Task {
+            await cancelLoader.load(key: Self.defaultLoadKey) {
+                await cancelGate.hold()
+                return UIImage()
+            }
+        }
+        await cancelGate.waitUntilStarted()
+        cancelLoad.cancel()
+        await cancelGate.release()
+        await cancelLoad.value
+
+        guard case .loading = cancelLoader.phase(for: Self.defaultLoadKey) else {
+            Issue.record("Expected loading to remain after cancellation")
+            return
+        }
     }
 
     @Test @MainActor
-    func albumArtwork_albumChangeRestartsLoad() async throws {
+    func albumArtworkContent_rendersLoadingLoadedAndFailedStates() throws {
+        let loading = AlbumArtworkContent(phase: .loading, viewSize: 60)
+        _ = try loading.inspect().find(ViewType.ProgressView.self)
+
+        let loaded = AlbumArtworkContent(phase: .loaded(UIImage()), viewSize: 60)
+        _ = try loaded.inspect().find(ViewType.Image.self)
+
+        let failed = AlbumArtworkContent(phase: .failed, viewSize: 60)
+        _ = try failed.inspect().find(ViewType.Label.self)
+        _ = try failed.inspect().find(text: "Artwork unavailable")
+        let image = try failed.inspect().find(ViewType.Image.self)
+        #expect(try image.labelView().string() == "music.note")
+        #expect(throws: (any Error).self) {
+            _ = try failed.inspect().find(ViewType.ProgressView.self)
+        }
+    }
+
+    @Test @MainActor
+    func albumArtwork_albumChangeRestartsLoadAndRendersStates() async throws {
         let firstAlbum = AlbumFixtures.record(id: "album-first", title: "A", artistName: "B")
         let secondAlbum = AlbumFixtures.record(id: "album-second", title: "C", artistName: "D")
         let cacheDir = try makeTempCacheDirectory()
@@ -351,261 +434,38 @@ struct LayoutViewsTests {
         let loader = AlbumArtworkLoader()
         let model = AlbumSwitcherModel(album: firstAlbum)
         let view = AlbumArtworkSwitcher(model: model, cache: cache, loader: loader)
+        let firstKey = AlbumArtworkLoadKey(albumID: firstAlbum.id, pixelSize: 120)
+        let secondKey = AlbumArtworkLoadKey(albumID: secondAlbum.id, pixelSize: 120)
 
         try await ViewHosting.host(view) {
             await waitUntil {
-                if case .loaded = loader.phase {
+                if case .loaded = loader.phase(for: firstKey) {
                     return true
                 }
                 return false
             }
-            model.album = secondAlbum
-            _ = try view.inspect().find(ViewType.ProgressView.self)
-            await waitUntil {
-                if case .failed = loader.phase {
-                    return true
-                }
-                return false
-            }
-            #expect(provider.artworkURLCalls.map(\.0) == [firstAlbum.id, secondAlbum.id])
-            _ = try view.inspect().find(text: "Artwork unavailable")
-        }
-    }
-
-    @Test @MainActor
-    func albumArtworkContent_failedShowsLabeledFallback() throws {
-        let sut = AlbumArtworkContent(phase: .failed, viewSize: 60)
-
-        _ = try sut.inspect().find(ViewType.Label.self)
-        _ = try sut.inspect().find(text: "Artwork unavailable")
-        let image = try sut.inspect().find(ViewType.Image.self)
-        #expect(try image.labelView().string() == "music.note")
-        #expect(throws: (any Error).self) {
-            _ = try sut.inspect().find(ViewType.ProgressView.self)
-        }
-    }
-
-    @Test @MainActor
-    func albumArtworkLoader_phaseForDifferentPixelSizeIsLoading() async {
-        let loader = AlbumArtworkLoader()
-        let albumID = AlbumID(rawValue: "album-phase")
-        let key120 = AlbumArtworkLoadKey(albumID: albumID, pixelSize: 120)
-        let key180 = AlbumArtworkLoadKey(albumID: albumID, pixelSize: 180)
-
-        await loader.load(key: key120) { UIImage() }
-
-        guard case .loaded = loader.phase(for: key120) else {
-            Issue.record("Expected loaded phase for matching key")
-            return
-        }
-        guard case .loading = loader.phase(for: key180) else {
-            Issue.record("Expected loading phase for different pixel size")
-            return
-        }
-    }
-
-    @Test @MainActor
-    func albumArtworkLoader_ignoresStaleResult() async {
-        let loader = AlbumArtworkLoader()
-        let gate = AsyncTestGate()
-        let staleImage = UIImage()
-        let latestImage = UIImage()
-
-        let staleLoad = Task {
-            await loader.load(key: Self.defaultLoadKey) {
-                await gate.hold()
-                return staleImage
-            }
-        }
-        await gate.waitUntilStarted()
-        let latestLoad = Task {
-            await loader.load(key: Self.defaultLoadKey) { latestImage }
-        }
-        await latestLoad.value
-        await gate.release()
-        await staleLoad.value
-
-        guard case .loaded(let image) = loader.phase else {
-            Issue.record("Expected loaded phase")
-            return
-        }
-        #expect(image === latestImage)
-    }
-
-    @Test @MainActor
-    func albumArtworkLoader_reloadFromLoadedShowsLoadingThenResult() async {
-        let loader = AlbumArtworkLoader()
-        let firstImage = UIImage()
-        await loader.load(key: Self.defaultLoadKey) { firstImage }
-        let gate = AsyncTestGate()
-        let nextImage = UIImage()
-
-        let reload = Task {
-            await loader.load(key: Self.defaultLoadKey) {
-                await gate.hold()
-                return nextImage
-            }
-        }
-        await gate.waitUntilStarted()
-        guard case .loading = loader.phase else {
-            Issue.record("Expected loading while reloading from loaded")
-            return
-        }
-        await gate.release()
-        await reload.value
-
-        guard case .loaded(let loaded) = loader.phase else {
-            Issue.record("Expected loaded phase")
-            return
-        }
-        #expect(loaded === nextImage)
-    }
-
-    @Test @MainActor
-    func albumArtworkLoader_reloadFromFailedShowsLoadingThenResult() async {
-        let loader = AlbumArtworkLoader()
-        await loader.load(key: Self.defaultLoadKey) { nil }
-        let gate = AsyncTestGate()
-        let nextImage = UIImage()
-
-        let reload = Task {
-            await loader.load(key: Self.defaultLoadKey) {
-                await gate.hold()
-                return nextImage
-            }
-        }
-        await gate.waitUntilStarted()
-        guard case .loading = loader.phase else {
-            Issue.record("Expected loading while reloading from failed")
-            return
-        }
-        await gate.release()
-        await reload.value
-
-        guard case .loaded(let loaded) = loader.phase else {
-            Issue.record("Expected loaded phase")
-            return
-        }
-        #expect(loaded === nextImage)
-    }
-
-    @Test @MainActor
-    func albumArtworkLoader_cancelledLoadDoesNotPublishResult() async {
-        let loader = AlbumArtworkLoader()
-        let gate = AsyncTestGate()
-        let image = UIImage()
-
-        let load = Task {
-            await loader.load(key: Self.defaultLoadKey) {
-                await gate.hold()
-                return image
-            }
-        }
-        await gate.waitUntilStarted()
-        load.cancel()
-        await gate.release()
-        await load.value
-
-        guard case .loading = loader.phase else {
-            Issue.record("Expected loading to remain after cancellation")
-            return
-        }
-    }
-
-    @Test @MainActor
-    func albumArtwork_failedLoad_rendersLabeledFallbackWithPixelSize() async throws {
-        let album = AlbumFixtures.record(id: "album-art-fail", title: "A", artistName: "B")
-        let cacheDir = try makeTempCacheDirectory()
-        defer { try? FileManager.default.removeItem(at: cacheDir) }
-        let provider = MockArtworkProvider()
-        let session = MockURLSession()
-        let cache = ImageCache(
-            artworkProvider: provider,
-            session: session,
-            cacheDirectory: cacheDir
-        )
-        let loader = AlbumArtworkLoader()
-        let view = AlbumArtwork(
-            album: album,
-            viewSize: 60,
-            imageCache: cache,
-            loader: loader,
-            displayScale: 2
-        )
-
-        try await ViewHosting.host(view) {
-            await waitUntil {
-                if case .failed = loader.phase {
-                    return true
-                }
-                return false
-            }
-            let calls = provider.artworkURLCalls
-            #expect(calls.count == 1)
-            #expect(calls.first?.0 == album.id)
-            #expect(calls.first?.1 == 120)
-            #expect(calls.first?.2 == 120)
-            #expect(session.dataCalls.isEmpty)
-            _ = try view.inspect().find(ViewType.Label.self)
-            _ = try view.inspect().find(text: "Artwork unavailable")
-            #expect(throws: (any Error).self) {
-                _ = try view.inspect().find(ViewType.ProgressView.self)
-            }
-        }
-    }
-
-    @Test @MainActor
-    func albumArtwork_successfulLoad_rendersDecodedImage() async throws {
-        let album = AlbumFixtures.record(id: "album-art-ok", title: "A", artistName: "B")
-        let cacheDir = try makeTempCacheDirectory()
-        defer { try? FileManager.default.removeItem(at: cacheDir) }
-        let remoteURL = URL(string: "https://example.com/art.png")!
-        let provider = MockArtworkProvider()
-        provider.artworkURLHandler = { _, _, _ in remoteURL }
-        let session = MockURLSession()
-        session.dataHandler = { _ in
-            (Self.validPNGData, Self.makeHTTPResponse(url: remoteURL))
-        }
-        let cache = ImageCache(
-            artworkProvider: provider,
-            session: session,
-            cacheDirectory: cacheDir
-        )
-        let loader = AlbumArtworkLoader()
-        let view = AlbumArtwork(
-            album: album,
-            viewSize: 60,
-            imageCache: cache,
-            loader: loader,
-            displayScale: 3
-        )
-
-        try await ViewHosting.host(view) {
-            await waitUntil {
-                if case .loaded = loader.phase {
-                    return true
-                }
-                return false
-            }
-            guard case .loaded(let loaded) = loader.phase else {
-                Issue.record("Expected loaded phase")
-                return
-            }
-            #expect(loaded.cgImage?.width == 1)
-            let calls = provider.artworkURLCalls
-            #expect(calls.count == 1)
-            #expect(calls.first?.0 == album.id)
-            #expect(calls.first?.1 == 180)
-            #expect(calls.first?.2 == 180)
-            #expect(session.dataCalls == [remoteURL])
-            let localURL = cacheDir.appendingPathComponent(
-                ImageCache.cacheFilename(albumID: album.id.rawValue, size: 180)
-            )
-            #expect(FileManager.default.fileExists(atPath: localURL.path))
             _ = try view.inspect().find(ViewType.Image.self)
             #expect(throws: (any Error).self) {
                 _ = try view.inspect().find(ViewType.ProgressView.self)
             }
+
+            model.album = secondAlbum
+            _ = try view.inspect().find(ViewType.ProgressView.self)
+            await waitUntil {
+                if case .failed = loader.phase(for: secondKey) {
+                    return true
+                }
+                return false
+            }
+
+            #expect(provider.artworkURLCalls.map(\.0) == [firstAlbum.id, secondAlbum.id])
+            #expect(provider.artworkURLCalls.allSatisfy { $0.1 == 120 && $0.2 == 120 })
+            let localURL = cacheDir.appendingPathComponent(
+                ImageCache.cacheFilename(albumID: firstAlbum.id.rawValue, size: 120)
+            )
+            #expect(FileManager.default.fileExists(atPath: localURL.path))
+            _ = try view.inspect().find(ViewType.Label.self)
+            _ = try view.inspect().find(text: "Artwork unavailable")
         }
     }
 
@@ -625,10 +485,11 @@ struct LayoutViewsTests {
             displayScale: 2
         )
         .environment(\.artworkProvider, provider)
+        let key = AlbumArtworkLoadKey(albumID: album.id, pixelSize: 120)
 
         try await ViewHosting.host(view) {
             await waitUntil {
-                if case .failed = loader.phase {
+                if case .failed = loader.phase(for: key) {
                     return true
                 }
                 return false
