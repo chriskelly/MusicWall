@@ -1,0 +1,21 @@
+version: 2
+updates:
+  # Update the locked Ruby toolchain. Patch and minor updates auto-merge
+  # once CI Tests passes; major updates stay open for manual review.
+  - package-ecosystem: "bundler"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    # TestFlight Release skips signing and uploads when a PR has no-deploy.
+    # List it explicitly: an empty labels: [] still received GitHub's default
+    # labels on a live PR.
+    labels:
+      - no-deploy
+
+  # Keep action refs current.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    labels:
+      - no-deploy

@@ -25,6 +25,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
 
+      - name: Test workflows
+        run: python3 Scripts/test_workflows.py
+
       - name: Verify the iOS SDK
         run: Scripts/check_ios_sdk.sh
 
