@@ -17,7 +17,7 @@ MusicWall/                 # App source (SwiftUI, services, models); guide in Mu
 MusicWallTests/            # Deterministic unit tests (UI smoke tests in MusicWallUITests/)
 MusicWall.xcodeproj/       # Xcode project — scheme: MusicWall
 fastlane/                  # match, build, upload lanes
-.github/workflows/         # ci-tests, testflight-release, app-store-release
+.github/workflows/         # GitHub Actions workflows — guide in docs/ci.md
 docs/                      # Agent reference plus the published support site
 ```
 
@@ -26,7 +26,7 @@ docs/                      # Agent reference plus the published support site
 
 ## Docs index
 
-- CI pipeline, TestFlight, secrets, workflow failures → `docs/ci.md`
+- CI pipeline, TestFlight, Dependabot updates and auto-merge, secrets, workflow failures → `docs/ci.md`
 - Build numbers, versions, precheck, release flow → `docs/release.md`
 - App source rules and architecture index → `MusicWall/AGENTS.md`
 - Tests, coverage, UI tests, ViewInspector → `MusicWallTests/AGENTS.md`
