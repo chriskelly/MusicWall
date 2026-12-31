@@ -76,7 +76,7 @@ jobs:
             core.setOutput("no_deploy", String(labels.includes("no-deploy")));
 
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           ref: ${{ steps.pr.outputs.head_ref }}
 
